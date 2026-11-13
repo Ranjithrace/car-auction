@@ -1,0 +1,39 @@
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+backend/db.sqlite3
+backend/.env
+**/__pycache__/
+
+
+# React / Node.js
+node_modules/
+dist/
+coverage/
+.vite/
+
+# Django / Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.sqlite3
+media/
+staticfiles/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+.pytest_cache/
