@@ -1,4 +1,5 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { PaymentsModule } from "../features/payments/PaymentsModule";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Icon, Button, Status, Field, PageTitle, Card, Modal } from "../components/ui/index";
 import { AuctionCard } from "../features/auctions/components/AuctionCard";
 import { Home } from "../features/home/pages/HomePage";
@@ -17,12 +18,6 @@ import { CancellationReview } from "../features/admin/components/CancellationRev
 import { PendingVerifications } from "../features/admin/pages/PendingVerificationsPage";
 import { Verification } from "../features/admin/pages/VerificationDetailsPage";
 import { Profile } from "../features/profile/pages/ProfilePage";
-import { Billing } from "../features/payments/pages/BillingInformationPage";
-import { PaymentHistory } from "../features/payments/pages/PaymentHistoryPage";
-import { PaymentDetails } from "../features/payments/pages/PaymentDetailsPage";
-import { PaymentPage } from "../features/payments/pages/PaymentPage";
-import { PaymentStatus } from "../features/payments/pages/PaymentStatusPage";
-import { Receipt } from "../features/payments/pages/ReceiptPage";
 import { Support } from "../features/support/pages/SupportRequestsPage";
 import { SupportDetails } from "../features/support/pages/SupportRequestDetailsPage";
 import { SupportChat } from "../features/support/components/SupportChatPanel";
@@ -30,7 +25,12 @@ import { FormPage, Empty } from "../components/forms/FormPage";
 import type { Page, Account } from "../types/navigation";
 import { imgs, auctions, formatMoney } from "../data/mockData";
 
+import {authApi,type User} from '../features/auth/api/authApi';
 export default function App() {
+  const [user,setUser]=useState<User|null>(null);
+  const [authReady,setAuthReady]=useState(false);
+  const [authError,setAuthError]=useState('');
+  useEffect(()=>{authApi.session().then(({user})=>{setUser(user);setAccount(user?.role??'visitor');if(user?.role==='admin')setPage('admin');else if(user && new URLSearchParams(location.search).has('payment'))setPage('payments');else if(!user && new URLSearchParams(location.search).has('payment'))setPage('login');}).catch(e=>setAuthError(String(e))).finally(()=>setAuthReady(true));},[]);
   const [account, setAccount] = useState<Account>("visitor");
   const [page, setPage] = useState<Page>("home");
   const [selectedAuction, setSelectedAuction] = useState(auctions[0]);
@@ -38,15 +38,12 @@ export default function App() {
   const [watchlist, setWatchlist] = useState<number[]>([2]);
   const [bids, setBids] = useState([{ auction: 3, amount: 124000, date: "10 Jun 2025, 14:42" }]);
   const [modal, setModal] = useState<
-    "vehicle-delete" | "auction-delete" | "billing-delete" | "support-cancel" | null
+    "vehicle-delete" | "auction-delete" | "support-cancel" | null
   >(null);
   const [toast, setToast] = useState("");
   const [bidError, setBidError] = useState("");
   const [cancelPending, setCancelPending] = useState(false);
   const [viewingStatus, setViewingStatus] = useState("Pending");
-  const [paymentResult, setPaymentResult] = useState<"Successful" | "Failed" | "Pending">(
-    "Successful",
-  );
   const [mobile, setMobile] = useState(false);
   const [auctionSearch, setAuctionSearch] = useState("");
   const [auctionStatus, setAuctionStatus] = useState("All statuses");
@@ -55,7 +52,7 @@ export default function App() {
   const seller = account === "user";
   const admin = account === "admin";
   const authenticated = account !== "visitor";
-  const currentName = admin ? "Alex Morgan" : "Maya Chen";
+  const currentName = user?.name ?? "Visitor";
 
   // Frontend-only navigation guard. TODO(Django): authorize every API request server-side.
   const adminPages: Page[] = ["admin", "admin-cancellations", "cancellation-review", "verifications", "verification"];
@@ -80,7 +77,10 @@ export default function App() {
     setSelectedVehicle(a);
     go("auction");
   };
-  const logout = () => {
+  const logout = async () => {
+    try { await authApi.logout(); } catch(e) { notify(String(e)); return; }
+    window.history.replaceState(null,"","/");
+    setUser(null);
     setAccount("visitor");
     setPage("home");
     notify("You have signed out");
@@ -165,14 +165,18 @@ export default function App() {
   );
 
   const renderPage = () => {
+    if (!authReady) return <main className="container">Loading account…</main>;
+    if (authError) return <main className="container" role="alert">{authError} — restart the backend and reload.</main>;
     if (!accessible(page)) return account === "admin" ? <AdminHome go={go} /> : <Home account={account} buyer={buyer} seller={seller} go={go} openAuction={openAuction} />;
     if (page === "login")
       return (
         <Login
-          onLogin={(a) => {
+          onLogin={(u) => {
+            setUser(u);
+            const a = u.role;
             setAccount(a);
             // setPage directly because go() still sees the previous account in this event.
-            setPage(a === "admin" ? "admin" : "home");
+            setPage(a === "admin" ? "admin" : new URLSearchParams(location.search).has("payment") ? "payments" : "home");
             notify(`Signed in as ${a === "user" ? "Buyer & Seller" : "Administrator"}`);
           }}
           onBack={() => go("home")}
@@ -340,7 +344,8 @@ export default function App() {
           <PageTitle
             eyebrow="Buyer"
             title="Bidding history"
-            copy="A complete record of your auction bids."
+            copy="Prototype bid history. Real completed auctions are available below."
+            actions={<Button onClick={()=>go("pay")}>Won auctions</Button>}
           />
           <Card className="table-card">
             <table>
@@ -582,16 +587,16 @@ export default function App() {
     if (page === "verifications") return <PendingVerifications go={go} />;
     if (page === "verification") return <Verification go={go} notify={notify} />;
     if (page === "profile")
-      return <Profile name={currentName} account={account} buyer={buyer} go={go} />;
+      return <Profile name={currentName} email={user?.email??""} account={account} buyer={buyer} go={go} />;
     if (page === "profile-edit")
       return (
         <FormPage
           back={() => go("profile")}
           eyebrow="Account"
           title="Edit profile"
-          copy="Keep your contact information up to date."
+          copy="Profile editing is not implemented yet."
           onSubmit={() => {
-            notify("Profile updated");
+            notify("Profile editing is not implemented yet");
             go("profile");
           }}
           submit="Save changes"
@@ -602,7 +607,7 @@ export default function App() {
           <Field label="Email address">
             <input
               type="email"
-              defaultValue={admin ? "alex.morgan@carauction.test" : "maya.chen@example.test"}
+              defaultValue={user?.email??""}
             />
           </Field>
           <Field label="Phone number">
@@ -613,49 +618,8 @@ export default function App() {
           </Field>
         </FormPage>
       );
-    if (page === "billing") return <Billing go={go} setModal={setModal} />;
-    if (page === "billing-form")
-      return (
-        <FormPage
-          back={() => go("billing")}
-          eyebrow="Buyer billing"
-          title="Billing information"
-          copy="This address will be used when paying for won auctions."
-          onSubmit={() => {
-            notify("Billing information saved");
-            go("billing");
-          }}
-          submit="Save billing details"
-        >
-          <Field label="Full name">
-            <input required defaultValue="Maya Chen" />
-          </Field>
-          <Field label="Address line">
-            <input required defaultValue="42 Kensington Park Road" />
-          </Field>
-          <div className="form-grid">
-            <Field label="City">
-              <input required defaultValue="London" />
-            </Field>
-            <Field label="Postal code">
-              <input required defaultValue="W11 3BU" />
-            </Field>
-          </div>
-          <Field label="Country">
-            <select defaultValue="United Kingdom">
-              <option>United Kingdom</option>
-              <option>France</option>
-              <option>Germany</option>
-            </select>
-          </Field>
-        </FormPage>
-      );
-    if (page === "payments") return <PaymentHistory go={go} />;
-    if (page === "payment-details") return <PaymentDetails go={go} />;
-    if (page === "pay")
-      return <PaymentPage a={selectedAuction} go={go} setResult={setPaymentResult} />;
-    if (page === "payment-status") return <PaymentStatus result={paymentResult} go={go} />;
-    if (page === "receipt") return <Receipt go={go} />;
+    if (["billing", "billing-form", "payments", "payment-details", "pay", "payment-status", "receipt"].includes(page))
+      return <PaymentsModule initial={page === "billing" || page === "billing-form" ? "billing" : page === "pay" ? "pay" : "history"} exit={() => go("profile")} />;
     if (page === "support") return <Support go={go} />;
     if (page === "support-form")
       return (
@@ -749,30 +713,6 @@ export default function App() {
             Delete the draft auction for <strong>2021 Porsche 911 Carrera S</strong>? This action
             cannot be undone.
           </p>
-        </Modal>
-      )}
-      {modal === "billing-delete" && (
-        <Modal
-          title="Delete billing information?"
-          onClose={() => setModal(null)}
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setModal(null)}>
-                Cancel
-              </Button>
-              <Button
-                variant="danger"
-                onClick={() => {
-                  setModal(null);
-                  notify("Billing information deleted");
-                }}
-              >
-                Delete information
-              </Button>
-            </>
-          }
-        >
-          <p>This billing address will no longer be available for future auction payments.</p>
         </Modal>
       )}
       {modal === "support-cancel" && (

@@ -5,11 +5,13 @@ import type { Page, Account } from "../../../types/navigation";
 
 export function Profile({
   name,
+  email,
   account,
   buyer,
   go,
 }: {
   name: string;
+  email: string;
   account: Account;
   buyer: boolean;
   go: (p: Page) => void;
@@ -53,12 +55,12 @@ export function Profile({
             <div>
               <span>Email address</span>
               <strong>
-                {account === "admin" ? "alex.morgan@carauction.test" : "maya.chen@example.test"}
+                {email}
               </strong>
             </div>
             <div>
               <span>Phone number</span>
-              <strong>+44 7700 900 154</strong>
+              <strong>Not provided</strong>
             </div>
             <div>
               <span>Account status</span>
@@ -69,6 +71,7 @@ export function Profile({
       </div>
       {buyer && (
         <div className="profile-links">
+          <button onClick={()=>go("pay")}><Icon name="gavel"/><div><strong>Won auctions</strong><span>Pay for completed auctions</span></div><Icon name="arrow"/></button>
           <button onClick={() => go("billing")}>
             <Icon name="card" />
             <div>

@@ -1,4 +1,4 @@
-"""TODO(Django): implement UML entities: UserAccount.
-
-Do not run initial migrations for accounts until the custom user model is defined.
+"""Minimum shared account model: Django's built-in User.
+Use settings.AUTH_USER_MODEL for foreign keys and get_user_model() at runtime.
+The team must agree on any custom user model before starting a shared database.
 """

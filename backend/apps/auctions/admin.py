@@ -1,1 +1,4 @@
-"""Optional Django built-in admin registration (not UML Administrator UI)."""
+from django.contrib import admin
+from .models import Auction
+
+admin.site.register(Auction)
