@@ -1,3 +1,7 @@
 Django>=5.2,<6.1
 djangorestframework>=3.16,<4
 # TODO: add psycopg[binary] for PostgreSQL when configured.
+
+stripe>=12,<16
+
+python-dotenv

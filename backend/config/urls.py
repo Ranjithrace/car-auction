@@ -1,4 +1,7 @@
 """Routes will be added as each API feature is implemented."""
 from django.contrib import admin
-from django.urls import path
+from django.urls import path, include
 urlpatterns = [path("django-admin/", admin.site.urls)]  # TODO: include /api/ app routers
+urlpatterns += [path('api/payments/', include('apps.payments.urls'))]
+
+urlpatterns += [path('api/accounts/', include('apps.accounts.urls'))]

@@ -1,6 +1,15 @@
-/** Backend integration placeholder for auth.
- * TODO(Django): replace or extend with apiRequest from src/services/apiClient.ts.
- * Proposed endpoint prefix: /api/auth/ (confirm API contract with team).
- * Until then, frontend screens use src/data/mockData.ts and React state.
- */
-export {};
+import { apiRequest } from "../../../services/apiClient";
+export type User = {
+  id: number;
+  email: string;
+  name: string;
+  role: "user" | "admin";
+};
+export const authApi = {
+  session: () => apiRequest<{ user: User | null }>("accounts/session/"),
+  signup: (name: string, email: string, password: string) =>
+    apiRequest("accounts/signup/", "POST", { name, email, password }),
+  login: (email: string, password: string) =>
+    apiRequest<{ user: User }>("accounts/login/", "POST", { email, password }),
+  logout: () => apiRequest("accounts/logout/", "POST"),
+};

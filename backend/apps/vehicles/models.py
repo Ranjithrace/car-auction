@@ -1,4 +1,11 @@
-"""TODO(Django): implement UML entities: Vehicle, VehiclePhoto.
+from django.conf import settings
+from django.db import models
 
-Do not run initial migrations for accounts until the custom user model is defined.
-"""
+class Vehicle(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    make = models.CharField(max_length=80)
+    model = models.CharField(max_length=100)
+    year = models.PositiveIntegerField()
+
+    def __str__(self):
+        return f'{self.year} {self.make} {self.model}'

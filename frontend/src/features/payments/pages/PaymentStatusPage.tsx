@@ -1,38 +1,57 @@
-import { useState, type ReactNode } from "react";
-import { Icon, Button, Card } from "../../../components/ui/index";
-import type { Page } from "../../../types/navigation";
+import type { Payment } from "../api/paymentsApi";
+import { Icon, Status } from "../../../components/ui";
 
-export function PaymentStatus({ result, go }: { result: string; go: (p: Page) => void }) {
+const messages: Record<
+  string,
+  { title: string; description: string; icon: string }
+> = {
+  successful: {
+    title: "Payment successful",
+    description: "Your payment has been successfully verified.",
+    icon: "check",
+  },
+  pending: {
+    title: "Payment pending",
+    description:
+      "Your payment has not been confirmed yet. Refresh the payment status to check again.",
+    icon: "clock",
+  },
+  failed: {
+    title: "Payment failed",
+    description: "The payment could not be completed.",
+    icon: "card",
+  },
+  cancelled: {
+    title: "Payment cancelled",
+    description: "The payment was cancelled or the checkout expired.",
+    icon: "card",
+  },
+};
+
+export function PaymentStatus({ payment }: { payment: Payment }) {
+  const message = messages[payment.status] ?? {
+    title: "Payment status",
+    description: payment.status,
+    icon: "clock",
+  };
+
   return (
-    <main className="status-page container">
-      <Card>
-        <div className={`status-symbol ${result.toLowerCase()}`}>
-          <Icon name={result === "Successful" ? "check" : "clock"} size={36} />
-        </div>
-        <span className="eyebrow">PAYMENT {result.toUpperCase()}</span>
-        <h1>
-          {result === "Successful"
-            ? "Payment complete"
-            : result === "Pending"
-              ? "Payment is processing"
-              : "Payment could not be completed"}
-        </h1>
-        <p>
-          {result === "Successful"
-            ? "Your payment for the 2019 Mercedes-Benz AMG GT R was processed successfully."
-            : "Check the payment status before trying again."}
-        </p>
-        <div className="payment-reference">
-          <span>Payment reference</span>
-          <strong>PSP-7X9K-284103</strong>
-        </div>
-        <div className="form-actions">
-          {result === "Successful" && <Button onClick={() => go("receipt")}>View receipt</Button>}
-          <Button variant="secondary" onClick={() => go("payments")}>
-            Payment history
-          </Button>
-        </div>
-      </Card>
-    </main>
+    <div
+      className={`payment-status-panel payment-status-${payment.status}`}
+      role="status"
+    >
+      <div className="status-symbol">
+        <Icon name={message.icon} size={30} />
+      </div>
+
+      <Status>{payment.status}</Status>
+
+      <h3>{message.title}</h3>
+      <p>{message.description}</p>
+
+      {payment.failure_reason && (
+        <p className="payment-failure-reason">{payment.failure_reason}</p>
+      )}
+    </div>
   );
 }

@@ -1,2 +1,3 @@
 from django.urls import path
-urlpatterns = []  # TODO(Django): register routes
+from . import views
+urlpatterns = [path('session/', views.session), path('signup/', views.signup), path('login/', views.signin), path('logout/', views.signout)]

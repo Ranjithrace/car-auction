@@ -17,7 +17,7 @@ export function AuctionDetails({
   onWatch: () => void;
   go: (p: Page) => void;
 }) {
-  const won = buyer && a.status === "Completed" && a.id === 3; // TODO(Django): use authenticated auction winner ID from API.
+  const won = false; // Prototype listings are not authoritative. Real won auctions are available from the profile.
   return (
     <main className="container">
       <PageTitle
