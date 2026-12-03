@@ -1,3 +1,4 @@
+import { VehiclesModule } from '../features/vehicles/VehiclesModule';
 import { AuctionsModule } from '../features/auctions/AuctionsModule';
 import { PaymentsModule } from "../features/payments/PaymentsModule";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -6,9 +7,6 @@ import { AuctionCard } from "../features/auctions/components/AuctionCard";
 import { Home } from "../features/home/pages/HomePage";
 import { Login } from "../features/auth/pages/LoginPage";
 import { AuctionDetails } from "../features/auctions/pages/AuctionDetailsPage";
-import { VehicleDetails } from "../features/vehicles/pages/VehicleDetailsPage";
-import { MyVehicles } from "../features/vehicles/pages/MyVehiclesPage";
-import { VehiclePhotos } from "../features/vehicles/components/VehiclePhotos";
 import { MyAuctions } from "../features/auctions/pages/MyAuctionsPage";
 import { Publish } from "../features/auctions/components/PublishAuctionPreview";
 import { SellerViewings } from "../features/viewings/pages/SellerViewingRequestsPage";
@@ -16,8 +14,6 @@ import { ViewingResponse } from "../features/viewings/components/ViewingResponse
 import { AdminHome } from "../features/admin/pages/AdminDashboardPage";
 import { PendingCancellations } from "../features/admin/pages/PendingCancellationsPage";
 import { CancellationReview } from "../features/admin/components/CancellationReviewForm";
-import { PendingVerifications } from "../features/admin/pages/PendingVerificationsPage";
-import { Verification } from "../features/admin/pages/VerificationDetailsPage";
 import { Profile } from "../features/profile/pages/ProfilePage";
 import { Support } from "../features/support/pages/SupportRequestsPage";
 import { SupportDetails } from "../features/support/pages/SupportRequestDetailsPage";
@@ -35,7 +31,6 @@ export default function App() {
   const [account, setAccount] = useState<Account>("visitor");
   const [page, setPage] = useState<Page>("home");
   const [selectedAuction, setSelectedAuction] = useState(auctions[0]);
-  const [selectedVehicle, setSelectedVehicle] = useState(auctions[0]);
   const [watchlist, setWatchlist] = useState<number[]>([2]);
   const [bids, setBids] = useState([{ auction: 3, amount: 124000, date: "10 Jun 2025, 14:42" }]);
   const [modal, setModal] = useState<
@@ -75,7 +70,6 @@ export default function App() {
   };
   const openAuction = (a = auctions[0]) => {
     setSelectedAuction(a);
-    setSelectedVehicle(a);
     // Prototype card IDs are not database auction IDs. Open the real catalogue.
     go("auctions");
   };
@@ -421,93 +415,10 @@ export default function App() {
           </div>
         </FormPage>
       );
-    if (page === "vehicles")
-      return (
-        <main className="container">
-          <PageTitle
-            eyebrow="Vehicle collection"
-            title="Verified vehicles"
-            copy="Explore detailed histories and photography for vehicles on the platform."
-          />
-          <div className="vehicle-list">
-            {auctions.map((a) => (
-              <Card key={a.id} className="vehicle-row">
-                <img src={a.image} alt="" />
-                <div>
-                  <span className="eyebrow">{a.year}</span>
-                  <h2>
-                    {a.make} {a.model}
-                  </h2>
-                  <p>Exceptional example with documented history and verified vehicle details.</p>
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      setSelectedVehicle(a);
-                      go("vehicle");
-                    }}
-                  >
-                    View vehicle
-                  </Button>
-                </div>
-              </Card>
-            ))}
-          </div>
-        </main>
-      );
-    if (page === "vehicle")
-      return <VehicleDetails a={selectedVehicle} back={() => go("vehicles")} />;
-    if (page === "my-vehicles")
-      return <MyVehicles go={go} select={(a) => setSelectedVehicle(a)} setModal={setModal} />;
-    if (page === "vehicle-form")
-      return (
-        <FormPage
-          back={() => go("my-vehicles")}
-          eyebrow="Seller vehicle"
-          title={selectedVehicle.id === 99 ? "Add vehicle" : "Edit vehicle"}
-          copy="Vehicle details will be submitted for VIN verification."
-          onSubmit={() => {
-            notify("Draft vehicle saved");
-            go(selectedVehicle.id === 99 ? "my-vehicles" : "vehicle");
-          }}
-          submit="Save vehicle"
-        >
-          <div className="form-grid">
-            <Field label="Make">
-              <input
-                required
-                defaultValue={selectedVehicle.id === 99 ? "" : selectedVehicle.make}
-              />
-            </Field>
-            <Field label="Model">
-              <input
-                required
-                defaultValue={selectedVehicle.id === 99 ? "" : selectedVehicle.model}
-              />
-            </Field>
-            <Field label="Manufacturing year">
-              <input
-                required
-                type="number"
-                defaultValue={selectedVehicle.id === 99 ? 2024 : selectedVehicle.year}
-              />
-            </Field>
-            <Field label="VIN">
-              <input required defaultValue={selectedVehicle.id === 99 ? "" : "WP0ZZZ99ZMS210842"} />
-            </Field>
-          </div>
-          <Field label="Description">
-            <textarea
-              rows={5}
-              defaultValue={
-                selectedVehicle.id === 99
-                  ? ""
-                  : "Exceptional example with full service history, original paint, and documented ownership."
-              }
-            />
-          </Field>
-        </FormPage>
-      );
-    if (page === "vehicle-photos") return <VehiclePhotos go={go} notify={notify} />;
+    if (["vehicles","vehicle","my-vehicles","vehicle-form","vehicle-photos","verifications","verification"].includes(page)) {
+      const mode = ["verifications","verification"].includes(page)?'admin':['my-vehicles','vehicle-form','vehicle-photos'].includes(page)?'mine':'public';
+      return <VehiclesModule key={`${mode}-${user?.id??'guest'}`} mode={mode} notify={notify}/>;
+    }
     if (page === "my-auctions")
       return (
         <MyAuctions
@@ -590,8 +501,6 @@ export default function App() {
     if (page === "admin-cancellations")
       return <PendingCancellations go={go} hasNew={cancelPending} />;
     if (page === "cancellation-review") return <CancellationReview go={go} notify={notify} />;
-    if (page === "verifications") return <PendingVerifications go={go} />;
-    if (page === "verification") return <Verification go={go} notify={notify} />;
     if (page === "profile")
       return <Profile name={currentName} email={user?.email??""} account={account} buyer={buyer} go={go} />;
     if (page === "profile-edit")
@@ -666,33 +575,6 @@ export default function App() {
           <Icon name="check" />
           {toast}
         </div>
-      )}
-      {modal === "vehicle-delete" && (
-        <Modal
-          title="Delete draft vehicle?"
-          onClose={() => setModal(null)}
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setModal(null)}>
-                Cancel
-              </Button>
-              <Button
-                variant="danger"
-                onClick={() => {
-                  setModal(null);
-                  notify("Draft vehicle deleted");
-                }}
-              >
-                Confirm delete
-              </Button>
-            </>
-          }
-        >
-          <p>
-            This permanently deletes the draft for <strong>2022 Audi RS e-tron GT</strong>. Vehicles
-            in active auctions cannot be deleted.
-          </p>
-        </Modal>
       )}
       {modal === "auction-delete" && (
         <Modal

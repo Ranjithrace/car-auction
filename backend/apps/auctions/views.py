@@ -69,6 +69,9 @@ def auction_data(a, user):
                 winner_id=a.winner_id, paid=a.paid, mine=mine,
                 payable=user.is_authenticated and a.winner_id == user.pk and a.status == 'completed' and not a.paid,
                 vehicle_verification=a.vehicle.verification_status)
+    from apps.vehicles.views import vehicle_data
+    from apps.vehicles.services import visible as visible_vehicles
+    data['vehicle'] = vehicle_data(a.vehicle, user) if visible_vehicles(user).filter(pk=a.vehicle_id).exists() else None
     # Reason and decision are private; status still tells affected bidders outcome.
     data['cancellation_requests'] = [request_data(r) for r in a.cancellation_requests.select_related('auction__vehicle','requester')] if mine or (user.is_authenticated and user.is_staff) else []
     return data

@@ -58,3 +58,8 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
+
+# Private media is served only by authorized vehicle image endpoints.
+MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_URL = '/private-media/'
+VIN_PROVIDER = os.getenv('VIN_PROVIDER', 'nhtsa')

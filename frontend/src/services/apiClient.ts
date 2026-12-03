@@ -12,10 +12,10 @@ export async function apiRequest<T>(
     method,
     credentials: "same-origin",
     headers: {
-      "Content-Type": "application/json",
+      ...(body instanceof FormData ? {} : {"Content-Type": "application/json"}),
       "X-CSRFToken": decodeURIComponent(csrf),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
   });
   if (!response.ok) {
     const error = await response
