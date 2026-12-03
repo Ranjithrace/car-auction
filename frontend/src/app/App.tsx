@@ -1,3 +1,4 @@
+import { AuctionsModule } from '../features/auctions/AuctionsModule';
 import { PaymentsModule } from "../features/payments/PaymentsModule";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Icon, Button, Status, Field, PageTitle, Card, Modal } from "../components/ui/index";
@@ -75,7 +76,8 @@ export default function App() {
   const openAuction = (a = auctions[0]) => {
     setSelectedAuction(a);
     setSelectedVehicle(a);
-    go("auction");
+    // Prototype card IDs are not database auction IDs. Open the real catalogue.
+    go("auctions");
   };
   const logout = async () => {
     try { await authApi.logout(); } catch(e) { notify(String(e)); return; }
@@ -168,6 +170,10 @@ export default function App() {
     if (!authReady) return <main className="container">Loading account…</main>;
     if (authError) return <main className="container" role="alert">{authError} — restart the backend and reload.</main>;
     if (!accessible(page)) return account === "admin" ? <AdminHome go={go} /> : <Home account={account} buyer={buyer} seller={seller} go={go} openAuction={openAuction} />;
+    if (["auctions", "my-auctions", "admin-cancellations", "cancellation-review", "auction-form", "publish", "cancel-auction"].includes(page)) {
+      const mode = ["admin-cancellations", "cancellation-review"].includes(page) ? "admin" : page === "auctions" ? "public" : "mine";
+      return <AuctionsModule key={`${mode}-${user?.id ?? 'guest'}`} mode={mode} user={user} go={go} notify={notify}/>;
+    }
     if (page === "login")
       return (
         <Login

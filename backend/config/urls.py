@@ -5,3 +5,5 @@ urlpatterns = [path("django-admin/", admin.site.urls)]  # TODO: include /api/ ap
 urlpatterns += [path('api/payments/', include('apps.payments.urls'))]
 
 urlpatterns += [path('api/accounts/', include('apps.accounts.urls'))]
+
+urlpatterns += [path('api/auctions/', include('apps.auctions.urls'))]
