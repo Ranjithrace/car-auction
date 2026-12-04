@@ -15,6 +15,8 @@ class Vehicle(models.Model):
     year = models.PositiveIntegerField()
     verification_status = models.CharField(max_length=12, choices=[('pending', 'Pending'), ('verified', 'Verified'), ('rejected', 'Rejected')], default='pending')
 
+    verification_rejection_reason = models.TextField(max_length=2000, blank=True, default="")
+
     vin = models.CharField(max_length=17, blank=True, default="")
     description = models.TextField(max_length=5000, blank=True, default="")
     created_at = models.DateTimeField(default=timezone.now)

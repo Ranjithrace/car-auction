@@ -128,3 +128,35 @@ Follow-up automated results: Django system check passed; migration consistency p
 **NOT READY for a pull request under the requested acceptance criteria.** Developer-supplied live provider testing passed. Browser end-to-end acceptance, administrator import/approval through the UI and current remote integration review remain blocked/unverified. All required automated checks currently pass, with 48 backend tests and successful frontend typecheck/build. Once browser access and Git fetch permissions are available, complete the outstanding browser checks and review current origin/main before reassessing PR readiness; do not describe them as passed based on automated mocks or source inspection.
 
 Developer follow-up: Git fetch succeeded. HEAD contains all fetched origin/main commits. Git diff --check passed. Browser acceptance testing remains outstanding.
+
+## PR #3 teammate review correction (2026-12-04)
+
+The preceding QA entries and findings are historical and remain preserved. This follow-up implements the missing rejection-reason requirement on feature/vehicle-management without replacing the subsystem. Added Vehicle.verification_rejection_reason (2000 characters, default empty string) and additive migration 0004_vehicle_verification_rejection_reason after 0003. No existing migration was edited, no legacy reason was invented, and the existing database was not migrated, reset, deleted or seeded.
+
+Administrator rejection now validates a trimmed, nonblank string and atomically saves the reason/status. Failed validation preserves state; rejection still requires no VIN import. Approval clears the previous reason. Actual permitted seller edits reset pending and clear the reason; no-op edits preserve it. Seller reason injection remains rejected. Owner/staff responses include the saved reason; public and other-user vehicle/auction payloads omit it. The existing administrator workspace adds a labeled textarea, disabled blank/busy rejection, request payload and state cleanup, and retains text on failed submission. Rejected details display the authorized saved reason.
+
+### New automated evidence
+
+Updated the existing successful rejection test to supply a reason; no tests were removed. Added six regression test methods covering missing/empty/whitespace/non-string/overlength reasons through HTTP 400, unchanged rejected and pending state on failure, trimming/persistence, owner/staff retrieval, other-user denial, public list/detail/auction privacy, seller rejection and create/edit injection denial, approval clearing, edit clearing/no-op preservation and rejected publication denial. Exact 2000-character input is accepted in the publication regression. These use isolated Django test records/database and existing temporary media setup; VIN approval tests use mocked provider evidence.
+
+| Current correction check | Actual result |
+| --- | --- |
+| manage.py makemigrations vehicles | Generated additive 0004; follow-up run: no changes detected |
+| manage.py check | Passed, no issues |
+| manage.py makemigrations --check --dry-run | Passed, no changes detected |
+| manage.py test | **54 passed in 14.697 seconds: 29 vehicle tests and 25 existing account/auction/payment tests** |
+| npm.cmd run typecheck | Passed, tsc --noEmit |
+| npm.cmd run build | Passed, 55 modules |
+| git diff --check | Passed |
+
+### Live API and browser evidence
+
+No new live external API test was performed during this correction. The earlier developer-supplied successful NHTSA vPIC test remains the live provider evidence; automated HTTP tests above use Django's test client and do not establish live browser behavior.
+
+Browser inventory was checked once during this correction: no connected browsers, with error `The browser access host is unavailable`. No unavailable browser tool was repeatedly retried, no browser sessions were changed, and no browser acceptance check passed or failed. The earlier native Chrome approval denial remains historical; it was not bypassed.
+
+Still unperformed: blank-reason rejection disabled in the rendered UI, valid rejection through the UI, persistence after browser refresh, seller viewing the saved reason, seller correction/resubmission and successful administrator verification through the UI. All earlier browser checks, including uploads, navigation, modal/focus behavior and responsive layout, remain outstanding. Automated persistence/permission/workflow results do not replace these checks.
+
+### Current handoff
+
+No automated failures remain. Browser acceptance remains blocked by unavailable browser access. Migration 0004 must be applied through the normal development/deployment process before running the updated application against the existing database. No commit, push, merge, GitHub comment/PR creation, MagicDraw edit or unrelated subsystem change was performed. Earlier review limitations remain as recorded above; the previous final verdict is historical and is not a claim that browser acceptance has since passed.

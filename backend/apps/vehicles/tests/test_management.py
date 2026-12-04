@@ -114,7 +114,7 @@ class VehicleTests(TestCase):
     def test_admin_only_rejection_and_failure(self):
         with self.assertRaises(PermissionDenied):services.import_vin(self.user,self.v.pk)
         with self.assertRaises(PermissionDenied):services.verify(self.user,self.v.pk,dict(decision='verified'))
-        services.verify(self.admin,self.v.pk,dict(decision='rejected'));self.v.refresh_from_db();self.assertEqual(self.v.verification_status,'rejected')
+        services.verify(self.admin,self.v.pk,dict(decision='rejected',rejection_reason='Identity needs correction'));self.v.refresh_from_db();self.assertEqual(self.v.verification_status,'rejected')
         with patch('integrations.vin_api.urlopen',side_effect=TimeoutError()):
             with self.assertRaises(VinUnavailable):services.import_vin(self.admin,self.v.pk)
         with self.assertRaises(ValidationError):services.verify(self.admin,self.v.pk,dict(decision='verified',year_reviewed=True))
@@ -217,3 +217,75 @@ class VehicleTests(TestCase):
         self.assertEqual(image.status_code, 200)
         self.assertEqual(image['Cache-Control'], 'private, no-store')
         image.close()
+
+    def reject(self, reason='Correct the submitted identity'):
+        return services.verify(self.admin, self.v.pk, dict(decision='rejected', rejection_reason=reason))
+
+    def test_rejection_invalid_reason_api_preserves_state(self):
+        self.reject('Previous reason')
+        self.client.force_login(self.admin)
+        for fields in [{}, *[{'rejection_reason': r} for r in ['', '   \n ', None, 123, False, [], {}, 'x' * 2001]]]:
+            with self.subTest(fields=fields):
+                response = self.client.post(f'/api/vehicles/{self.v.pk}/verification/', {'decision': 'rejected', **fields}, content_type='application/json')
+                self.assertEqual(response.status_code, 400)
+                self.v.refresh_from_db()
+                self.assertEqual(self.v.verification_status, 'rejected')
+                self.assertEqual(self.v.verification_rejection_reason, 'Previous reason')
+        Vehicle.objects.filter(pk=self.v.pk).update(verification_status='pending', verification_rejection_reason='')
+        response = self.client.post(f'/api/vehicles/{self.v.pk}/verification/', {'decision':'rejected'}, content_type='application/json')
+        self.assertEqual(response.status_code, 400)
+        self.v.refresh_from_db()
+        self.assertEqual((self.v.verification_status, self.v.verification_rejection_reason), ('pending', ''))
+
+    def test_rejection_trimmed_persisted_and_private(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(f'/api/vehicles/{self.v.pk}/verification/', {'decision':'rejected', 'rejection_reason':'  Correct the VIN \n'}, content_type='application/json')
+        self.assertEqual(response.status_code, 200)
+        self.v.refresh_from_db()
+        self.assertEqual(self.v.verification_rejection_reason, 'Correct the VIN')
+        for user in [self.user, self.admin]:
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(f'/api/vehicles/{self.v.pk}/').json()['verification_rejection_reason'], 'Correct the VIN')
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(f'/api/vehicles/{self.v.pk}/').status_code, 404)
+        # Exercise public serializers even if legacy/inconsistent data has a private reason.
+        a = self.draft()
+        a.status='active'; a.save()
+        self.v.verification_status='verified'; self.v.save()
+        for user in [self.other, None]:
+            self.client.force_login(user) if user else self.client.logout()
+            self.assertNotIn('verification_rejection_reason', self.client.get(f'/api/vehicles/{self.v.pk}/').json())
+            self.assertNotIn('verification_rejection_reason', self.client.get('/api/vehicles/').json()['vehicles'][0])
+            self.assertNotIn('verification_rejection_reason', self.client.get(f'/api/auctions/{a.pk}/').json()['vehicle'])
+
+    def test_seller_cannot_reject_or_inject_reason(self):
+        self.reject('Original reason')
+        response = self.client.post(f'/api/vehicles/{self.v.pk}/verification/', {'decision':'rejected','rejection_reason':'Injected'}, content_type='application/json')
+        self.assertEqual(response.status_code, 403)
+        for key in ['verification_rejection_reason', 'rejection_reason']:
+            data = {**self.data, key:'Injected'}
+            self.assertEqual(self.client.post('/api/vehicles/mine/', data, content_type='application/json').status_code, 400)
+            self.assertEqual(self.client.put(f'/api/vehicles/{self.v.pk}/', data, content_type='application/json').status_code, 400)
+        self.v.refresh_from_db()
+        self.assertEqual((self.v.verification_status, self.v.verification_rejection_reason), ('rejected', 'Original reason'))
+
+    def test_approval_clears_rejection_reason(self):
+        self.reject()
+        e = self.evidence()
+        v = services.verify(self.admin, self.v.pk, dict(decision='verified', evidence_id=e.pk, year_reviewed=True))
+        self.assertEqual((v.verification_status, v.verification_rejection_reason), ('verified', ''))
+
+    def test_rejected_edit_clears_reason_but_noop_preserves_it(self):
+        self.reject()
+        v = services.save(self.user, self.data, self.v.pk)
+        self.assertEqual((v.verification_status, v.verification_rejection_reason, v.revision), ('rejected', 'Correct the submitted identity', self.v.revision))
+        v = services.save(self.user, {**self.data, 'description':'Corrected submission'}, self.v.pk)
+        self.assertEqual((v.verification_status, v.verification_rejection_reason), ('pending', ''))
+        self.assertEqual(v.revision, self.v.revision + 1)
+
+    def test_rejected_vehicle_cannot_publish(self):
+        a = self.draft()
+        self.reject('x' * 2000)
+        self.assertEqual(self.client.post(f'/api/auctions/{a.pk}/publish/').status_code, 400)
+        a.refresh_from_db()
+        self.assertEqual(a.status, 'draft')

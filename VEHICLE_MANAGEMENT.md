@@ -6,10 +6,10 @@ Implemented on feature/vehicle-management. No commit, push, MagicDraw changes or
 
 1. Add: My vehicles uses an empty VehicleForm. The API assigns the current seller and pending status. Make/model are required, manufacturing year is 1886 through the current year, VIN is normalized uppercase (17 characters, excluding I/O/Q). Description is optional, maximum 5,000 characters. Ownership/status injection is rejected.
 2. Delete: the owner confirms deletion; Keep vehicle, Escape and close send no request. The API independently requires confirmed=true. Any auction reference, including a draft, blocks deletion. Eligible deletion cascades photo/evidence records and queues physical file cleanup after commit.
-3. Edit: the same VehicleForm starts with existing values and updates the existing ID. Changes reset verification to pending and increment revision. Draft auction references allow edits. Any non-draft auction reference freezes all vehicle content and photographs, including cancelled/completed history.
+3. Edit: the same VehicleForm starts with existing values and updates the existing ID. Changes reset verification to pending, clear the previous rejection reason and increment revision. A no-op edit preserves the status and reason. Draft auction references allow edits. Any non-draft auction reference freezes all vehicle content and photographs, including cancelled/completed history.
 4. Photos: a separate section uploads multiple real multipart images, edits captions/order, selects a primary image and removes photographs. Lower order comes first, ties use ID. First upload becomes primary; removing primary selects the first remaining photo. A database constraint prevents multiple primaries.
 5. View: public Vehicles lists verified vehicles referenced by scheduled/active/completed/cancelled auctions. Owners inspect their own vehicles; administrators inspect all. Unpublished vehicles remain private even when verified. The same details/gallery component is used in actual auction details. Missing photos use neutral text.
-6. Verification: administrators load real pending records, import external data, compare make/model/model year and review manufacturing year separately. Approval requires successful current-revision evidence and matching make/model (case insensitive). Rejection requires no import. Failed/incomplete requests never approve. Edits during or after import invalidate evidence.
+6. Verification: administrators load real pending records, import external data, compare make/model/model year and review manufacturing year separately. Approval requires successful current-revision evidence and matching make/model (case insensitive). Rejection requires a nonblank administrator-provided reason, but no successful VIN import. Approval clears any previous rejection reason. Failed/incomplete requests never approve. Edits during or after import invalidate evidence.
 
 ## Models and migration
 
@@ -36,7 +36,7 @@ All paths start with /api/vehicles/. Errors use detail, including field-error ob
 | id/photos/photo_id/image/ | GET | Same visibility as vehicle |
 | pending/ | GET | Administrator pending list |
 | id/vin-import/ | POST | Administrator, returns evidence ID/result |
-| id/verification/ | POST | Administrator decision verified/rejected; approval also requires evidence_id and year_reviewed=true |
+| id/verification/ | POST | Administrator decision verified/rejected; approval also requires evidence_id and year_reviewed=true; rejection requires rejection_reason |
 
 Existing session authentication and CSRF remain enabled. The API client detects FormData and lets the browser supply its multipart boundary. JSON requests retain existing behavior. Vite's existing /api proxy carries authenticated photo requests. No unrestricted media route is installed. Images use private/no-store caching. Production media storage must remain private.
 
@@ -124,3 +124,13 @@ Shared changes: config/settings.py (private storage/provider), config/urls.py (r
 React interface -> shared session/CSRF API client -> Django view -> transactional service -> existing Vehicle/supporting models -> SQLite/private storage or external vPIC API. Responses update the interface; refresh reloads persistent records.
 
 After integration, update MagicDraw relationships for VehiclePhoto, VinEvidence and PhotoCleanup, Vehicle revision/timestamps, authorization boundaries, verification decisions and post-commit cleanup. No MagicDraw file was modified. Coordinate conservative published-content freezing and public eligibility policy before merging. Only Vehicle Management is in scope.
+
+## Teammate review correction: rejection reasons (2026-12-04)
+
+Vehicle.verification_rejection_reason is a TextField with maximum length 2000, blank=True and default empty string. New additive migration 0004_vehicle_verification_rejection_reason depends on 0003. Existing migrations remain unchanged, and legacy rejected vehicles receive an empty string without invented reasons. This correction generated the migration but did not apply it to the existing database; apply it with the normal manage.py migrate deployment step.
+
+POST /api/vehicles/id/verification/ accepts {"decision":"rejected","rejection_reason":"Correct the submitted VIN."}. The reason must be an actual string, trimmed and nonblank, at most 2000 characters after trimming. Missing, empty, whitespace-only, non-string or overlength reasons return HTTP 400. Validation and saving run inside the existing atomic transaction; failed requests preserve the previous status and reason. Rejection remains staff-only and does not require successful VIN import. Approval still requires current evidence and year review, and clears any previous reason.
+
+Authorized owner/staff vehicle payloads include verification_rejection_reason; other users and public vehicle/auction payloads omit this private field. Ordinary seller create/edit requests reject both rejection_reason and verification_rejection_reason as unsupported input. A permitted actual seller edit clears the reason and resets verification to pending; an unchanged submission preserves both. Existing auction locking, ownership and published-history protections continue to apply.
+
+In the administrator workspace (VehiclesModule, reexported by VerificationDetailsPage), enter the reason in the labeled 2000-character textarea before rejecting. The rejection button is disabled for blank/whitespace input and during requests. Approval does not need a reason. Failed submissions retain the entered text; changing vehicles, leaving the screen or changing workspace mode clears it. Rejected vehicle details show the saved reason to the owner and administrators. Sellers correct the vehicle through the existing edit workflow and submit it as pending for another review.

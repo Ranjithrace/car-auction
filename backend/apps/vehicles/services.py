@@ -60,6 +60,7 @@ def save(user, data, pk=None):
         for k, value in form.validated_data.items():
             setattr(v, k, value)
         v.verification_status = 'pending'
+        v.verification_rejection_reason = ''
         v.revision += 1
     v.save()
     return v
@@ -200,6 +201,15 @@ def verify(user, pk, data):
             raise ValidationError('Imported make/model differ. Correct the submission before approval.')
         if data.get('year_reviewed') is not True:
             raise ValidationError('Confirm the manufacturing year was reviewed separately from model year.')
+    reason = ''
+    if data['decision'] == 'rejected':
+        reason = data.get('rejection_reason')
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValidationError('Provide a nonblank rejection reason.')
+        reason = reason.strip()
+        if len(reason) > 2000:
+            raise ValidationError('Rejection reason must be at most 2000 characters.')
+    v.verification_rejection_reason = reason
     v.verification_status = data['decision']
     v.save()
     return v

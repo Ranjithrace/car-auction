@@ -32,12 +32,15 @@ def endpoint(methods, auth=False):
 def vehicle_data(v, user):
     mine = user.is_authenticated and user.pk == v.owner_id and not user.is_staff
     protected = v.auction_set.exclude(status='draft').exists()
-    return dict(id=v.pk, owner_id=v.owner_id, make=v.make, model=v.model, year=v.year, vin=v.vin,
+    data = dict(id=v.pk, owner_id=v.owner_id, make=v.make, model=v.model, year=v.year, vin=v.vin,
                 description=v.description, verification_status=v.verification_status,
                 created_at=v.created_at, updated_at=v.updated_at, mine=mine,
                 can_edit=mine and not protected, can_delete=mine and not v.auction_set.exists(),
                 photos=[dict(id=p.pk, url=f'/api/vehicles/{v.pk}/photos/{p.pk}/image/', caption=p.caption,
                              display_order=p.display_order, is_primary=p.is_primary) for p in v.photos.all()])
+    if user.is_authenticated and (user.pk == v.owner_id or user.is_staff):
+        data['verification_rejection_reason'] = v.verification_rejection_reason
+    return data
 
 
 @endpoint(['GET'])
