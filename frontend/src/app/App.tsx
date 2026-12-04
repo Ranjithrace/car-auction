@@ -112,10 +112,10 @@ export default function App() {
           CAR<span>AUCTION</span>
         </span>
       </button>
-      <button className="mobile-toggle" onClick={() => setMobile(!mobile)}>
+      <button className="mobile-toggle" aria-label={mobile ? "Close navigation menu" : "Open navigation menu"} aria-expanded={mobile} aria-controls="main-navigation" onClick={() => setMobile(!mobile)}>
         <Icon name="menu" />
       </button>
-      <nav className={mobile ? "open" : ""}>
+      <nav id="main-navigation" className={mobile ? "open" : ""}>
         {(admin
           ? [
               { label: "Cancellation requests", page: "admin-cancellations" as Page },

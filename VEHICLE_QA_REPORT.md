@@ -1,6 +1,6 @@
 # Vehicle Management final QA
 
-Review date: 2026-12-04. Verdict: **NOT READY** for final acceptance. Automated checks pass after fixes, but the developer-supplied live VIN test passed, while browser acceptance remains unverified. These are validation blockers, not known failures of the six implemented workflows.
+Latest review: 2026-12-04. Final verdict: **PASS for the requested fixes and local Vehicle Management browser acceptance scope.** The dialog name, mobile navigation accessibility and readable validation errors are corrected and verified in actual headed Chromium. All six vehicle use cases passed regression smoke testing, including live VIN approval. Django checks, all 54 backend tests, migration consistency, frontend typecheck and production build passed. See the final fix-verification section below. Earlier blocked/withheld verdicts and unresolved-finding descriptions are historical and superseded by these results.
 
 ## Scope and evidence
 
@@ -160,3 +160,155 @@ Still unperformed: blank-reason rejection disabled in the rendered UI, valid rej
 ### Current handoff
 
 No automated failures remain. Browser acceptance remains blocked by unavailable browser access. Migration 0004 must be applied through the normal development/deployment process before running the updated application against the existing database. No commit, push, merge, GitHub comment/PR creation, MagicDraw edit or unrelated subsystem change was performed. Earlier review limitations remain as recorded above; the previous final verdict is historical and is not a claim that browser acceptance has since passed.
+
+## Actual headed browser acceptance — 2026-12-04
+
+**Verdict: core functional workflows PASS; full acceptance withheld for two accessibility defects.** Browser acceptance is no longer blocked. No application source changes were made in this run. The defects below need a separate approved fix. This is local development acceptance, not production, cross-browser or comprehensive accessibility certification.
+
+### Environment and evidence boundary
+
+Read README.md, VEHICLE_MANAGEMENT.md, this report and AUCTION_MANAGEMENT.md. Branch: `feature/vehicle-management`. The working tree was initially clean. Browser host inventory returned no connected browsers and `The browser access host is unavailable`; the unrelated personal Chrome window was not selected or accessed. Following approval, installed Playwright separately in `.qa-browser/tools`, downloaded Chromium 159.0.8154.6 there, and launched headed Chromium with an isolated profile/context. CDP attachment timed out both inside and outside the sandbox; direct Playwright launch worked. The interrupted interactive driver was replaced with a local-only Playwright driver. Locator timeouts caused by premature reads, incorrect expected button names, and selecting the wrong list item were corrected by observing rendered controls; they are automation errors, not application failures.
+
+No listeners were detected on 8000/5173 at preparation. Started Django on 127.0.0.1:8000, Vite at localhost:5173 and the auction lifecycle worker. Used `.qa-browser/qa_settings.py`, `.qa-browser/qa.sqlite3` and `.qa-browser/media`; applied all migrations including 0004 only to this fresh QA database. Existing database/media were neither reset nor seeded. The existing Vite proxy already targets port 8000, so application configuration needed no edit. Three dedicated seller/admin/second accounts use `example.test` addresses and randomly generated local-only passwords. No real credentials, payments or bids were used.
+
+All form, upload, navigation, rejection, approval and publication actions below were performed against the actual rendered application. Permission/protection probes explicitly identified as browser HTTP used `fetch` from the authenticated QA browser with its normal CSRF/session handling; they are not frontend button interactions. ORM/filesystem reads supplement browser deletion/persistence evidence. No Django unit tests, frontend builds or typechecks were rerun as substitutes for these actions. Earlier 54-test/29-vehicle results remain separate historical automated evidence.
+
+Artifacts are untracked in `.qa-browser/`, separate from application dependencies. This directory also contains the isolated database/media and local QA account file; do not commit it. Network status evidence: `.qa-browser/browser-network.json`; captured JavaScript exceptions: `.qa-browser/browser-errors.json` (empty array). Screenshots below are local artifacts, not externally uploaded.
+
+### Actions, expectations and observed results
+
+| Browser test / actions actually performed | Expected | Observed | Result / evidence |
+| --- | --- | --- | --- |
+| Seller signed in; My vehicles > Add vehicle | Empty shared vehicle form | Make, model, manufacturing year, VIN and description all empty | PASS |
+| Submitted empty form; subsequently omitted model, year and VIN individually | Required identity fields blocked | Native `Please fill out this field` validation for each field | PASS |
+| Entered year 1800, then 2027 | Reject years outside 1886–2026 | Native lower/upper range messages; no creation | PASS |
+| Submitted `BADVIN`, later a 17-character VIN ending in I | Reject invalid length/alphabet | HTTP 400; visible VIN validation message, wrapped in raw JSON | PASS validation; presentation issue below; [13](.qa-browser/13-invalid-vin.png) |
+| Saved Honda / Accord / 2003 / `1HGCM82633A004352` / `Lab 4 browser acceptance test` | Create pending vehicle with success feedback | Vehicle 1 created, PENDING, correct identity/description. Save feedback `Vehicle saved; pending verification.` was observed on subsequent vehicle saves | PASS; [01](.qa-browser/01-created.png). Initial save toast was not captured; initial-specific toast observation NOT TESTED |
+| Reloaded browser; reopened My vehicles and its View vehicle button | Persist after refresh and appear in list | Same Honda present and pending | PASS |
+| Opened Edit vehicle | Prefill existing values | Honda, Accord, 2003, VIN and original description prefilled | PASS |
+| Changed description, saved; later reloaded and reopened | Persist edit | `Edited browser acceptance description` remained | PASS |
+| Changed description to `UNSAVED CANCEL CHECK`; Cancel; reopened | Discard unsaved edit | Saved description remained; Cancel returned to list | PASS |
+| Compared Add/Edit fields and actions | Same form | Same five labeled controls and Save vehicle/Cancel actions; supplemental source read confirms both render VehicleForm | PASS; UI plus source confirmation |
+| Generated three valid 640×400 PNGs; selected all via actual file input | Multipart upload and display | Three images uploaded; all gallery/editor images loaded with natural width > 0 | PASS |
+| Edited captions/order, saved; selected a different primary; removed one image; refreshed | Persist metadata, ordering, primary and removal | Remaining photo 3 order 2, photo 2 order 7 with `QA retained photograph`, photo 2 primary; removed photo 1 absent | PASS; [02](.qa-browser/02-photo-edit.png), [03](.qa-browser/03-mobile.png), [04](.qa-browser/04-desktop.png) |
+| Selected fake PNG text content through browser file input | Reject invalid file | HTTP 400; `Use valid JPEG, PNG or WebP images...`; image count unchanged | PASS; raw JSON presentation issue below |
+| Read isolated media directory and remaining photo rows after individual removal | Remove physical file as well as row | Exactly the surviving Honda files remained before later private QA upload; no removed-photo orphan | PASS; supplementary filesystem/ORM verification |
+| Inspected details and used Back to list | Correct make/model/year/VIN/description/status/gallery/navigation | All correct across pending, rejected and verified transitions; Back returned to My vehicles | PASS |
+| Rendered at 1440×1000 and 390×844; inspected screenshots | Usable desktop/mobile display | Fields/photos/actions fit; mobile document width 390 equals viewport, no horizontal overflow | PASS limited visual check; [03](.qa-browser/03-mobile.png), [04](.qa-browser/04-desktop.png) |
+| Inspected labels; Tab to edit; opened mobile navigation | Accessible controls | Form labels and keyboard edit control usable; mobile menu icon has no accessible name | FAIL accessibility; [16](.qa-browser/16-mobile-navigation.png) |
+| Created separate disposable Honda vehicle 2; uploaded PNG | Dedicated deletable QA record with photo | Pending disposable vehicle and photo 4 created | PASS |
+| Opened Delete; Keep vehicle, Escape, Close separately | No deletion/change | Dialog closed each time; vehicle and photo remained | PASS |
+| Opened Delete; traversed Tab/Shift+Tab; Escape | Trap focus and restore trigger | Close → Keep → Confirm → Close; reverse wrap worked; Escape restored Delete vehicle focus | PASS keyboard; [15](.qa-browser/15-delete-keyboard.png) uses later private QA vehicle without deleting it |
+| Inspected delete dialog accessibility attributes | Named modal dialog | role=dialog and aria-modal=true, but no aria-label/aria-labelledby | FAIL accessibility |
+| Confirmed disposable vehicle deletion | Remove list entry, vehicle/photo records and physical file | DELETE 200; list only retained Accord; vehicle 2 absent, zero associated photos, photo 4 file absent, cleanup queue empty | PASS; [05](.qa-browser/05-deleted.png), supplementary ORM/filesystem reads |
+| Signed out; signed in as QA administrator; opened real pending queue and Honda | Administrator sees submitted record | Correct pending Honda, description and photographs | PASS |
+| Clicked Import VIN information before backend permission restart | Handle unavailable provider safely | HTTP 502, visible controlled provider error, no approval/evidence | PASS error handling; [06](.qa-browser/06-vin-import.png). This was not a successful live import |
+| After correcting/re-submitting Honda, clicked Import VIN information again using restarted isolated backend | Actual live NHTSA result stored/displayed | HTTP 200; evidence 1, provider NHTSA vPIC, HONDA / Accord / model year 2003 / manufacturing_year null | PASS LIVE THROUGH UI; [10](.qa-browser/10-vin-success.png) |
+| Inspected manufacturing-year text and approval state | Do not equate model year with manufacturing year | Explicit limitation and separate review checkbox; approval disabled until checked | PASS |
+| Inspected rejection textarea; empty then whitespace-only | Visible reason; reject disabled without meaningful text | Labeled 2000-character textarea visible; Reject disabled for both | PASS |
+| Entered `Submitted vehicle information requires correction.`; Reject verification | Persist reason and rejected state | HTTP 200; `Vehicle rejected.` feedback | PASS; [07](.qa-browser/07-rejected-admin.png) |
+| Seller signed in; opened rejected Honda; refreshed and reopened | Owner sees persistent rejection reason | REJECTED and exact reason visible before/after refresh | PASS; [08](.qa-browser/08-rejection-seller.png) |
+| Seller changed description to `Corrected description after administrator rejection`; saved | Return to pending and clear old reason | PENDING; reason no longer displayed; final ORM confirms empty reason | PASS |
+| Administrator imported live VIN after correction; checked separate year review; left reason empty; approved | Approval needs valid evidence/year review, no rejection reason | Approve enabled with blank reason after review; POST 200; verified Honda subsequently visible to seller | PASS |
+| Seller selected pending Honda in real auction form, set EUR 1000 / increment 50 and future start/end; saved draft | Persist draft using real vehicle | Auction 1 created; actual Honda details/gallery shown | PASS |
+| Opened Publish > Confirm publication while vehicle pending | Block unverified publication | HTTP 400, `The vehicle must be verified before publication.` | PASS; [09](.qa-browser/09-unverified-publish.png) |
+| After approval inspected Create draft vehicle selector; cancelled | Verified Honda available in real selector | `2003 Honda Accord (verified)` option; separate private pending vehicle also listed appropriately | PASS |
+| Reopened auction 1; Publish > Confirm publication after approval | Publish with valid dates/prices | HTTP 200; SCHEDULED; database status scheduled | PASS |
+| Opened public Auctions and actual details as second user and signed-out visitor | Public real vehicle content/photos | Correct Honda/VIN/description/prices; both images loaded; scheduled auction visible | PASS; [12](.qa-browser/12-public-auction.png), [14](.qa-browser/14-anonymous-auction.png) |
+| Seller opened published Honda | Prevent content mutation through UI | Edit/Delete/photo editor controls absent | PASS; [11](.qa-browser/11-protected-vehicle.png) |
+| Browser HTTP: valid full PUT, confirmed DELETE, photo caption PATCH against published Honda | Server also blocks mutation/deletion | All HTTP 400 with explicit publication/history or auction-reference protection; stored data unchanged | PASS; HTTP checks from real seller browser |
+| Created separate private vehicle 3/photo 5; administrator rejected with private QA reason; second user signed in | Private fixture for permission checks | Real rejected private record/photo/reason exists, confirmed by ORM | PASS fixture preparation |
+| Second-user browser HTTP GET private vehicle 3 and real photo 5 | Deny private content/reason/image | Both HTTP 404; denial bodies contain no private reason | PASS; browser HTTP |
+| Second user inspected navigation and requested pending queue | No ordinary-user verification interface/access | Verification navigation absent; pending API HTTP 403 | PASS; UI and browser HTTP |
+| Second-user browser HTTP attempted approve and reject private vehicle | Deny ordinary-user decisions | Both HTTP 403; private vehicle remains rejected with original reason | PASS; browser HTTP and supplementary ORM read |
+| Second-user browser HTTP read public vehicle list | Private record/reason not exposed | Only published Honda returned; rejection-reason property omitted; private vehicle absent | PASS; browser HTTP |
+| Captured pageerror events during completed main session | No uncaught frontend exceptions | Empty error array; expected validation/protection/auth failures as above | PASS; `.qa-browser/browser-errors.json` |
+
+### Findings and proposed fixes (not applied)
+
+1. **Delete modal has no accessible name — FAIL.** Reproduce: seller opens an editable private vehicle, clicks Delete vehicle, inspects the rendered `[role="dialog"]`. It has `aria-modal="true"` but neither `aria-label` nor `aria-labelledby`; the visible `Delete vehicle?` heading is not programmatically connected. Keyboard trapping and restoration passed. Proposed fix: give the dialog heading an ID and use `aria-labelledby` on the dialog; consider `aria-describedby` for the warning. Evidence: `.qa-browser/15-delete-keyboard.png` and actual DOM attribute inspection.
+2. **Mobile menu button is unnamed — FAIL.** Reproduce: viewport 390×844, inspect/click `button.mobile-toggle`. Its SVG is aria-hidden and button text, title and aria-label are empty. Menu opens visually, but the control has no accessible name. Proposed fix: add a descriptive `aria-label`, `aria-expanded` and `aria-controls` tied to the navigation region. This is shared navigation, not a vehicle persistence failure. Evidence: `.qa-browser/16-mobile-navigation.png` and actual DOM inspection.
+3. **Validation responses render as raw JSON — presentation issue.** Reproduce: Add vehicle with a short VIN or a 17-character VIN containing I; Save. The page shows `{"detail":{"vin":[...]}}`. Uploading a fake PNG similarly shows a JSON `detail` wrapper. Validation itself correctly blocks the operation. Proposed fix: normalize field errors into readable field-level/summary text in the frontend API error handling; retain the entered data. Evidence: `.qa-browser/13-invalid-vin.png` and observed browser response text.
+
+The first live import failed while the original QA backend was running under the earlier restricted environment. A fresh process under updated permissions decoded successfully; after restarting only this isolated backend, the UI import passed. This points to an environment/process restriction; the exact transport failure was not independently isolated. One sign-out attempted during that restart did not complete and was retried after service availability. No external result was mocked or inserted to obtain approval. NHTSA supplies model year here, not manufacturing year. The separate review checkbox was exercised as workflow acknowledgement; it is not documentary proof of the test VIN's manufacturing date.
+
+### Remaining limits and retained state
+
+The initial Honda creation toast was not captured, although identical save feedback was observed in subsequent creations/edits. Full screen-reader testing, contrast measurement, all image type/size boundaries, provider outage recovery beyond the observed failure/retry, and other browser engines were NOT TESTED. No claim is made for those checks. No functional failure was established in the requested create/edit/photo/delete/rejection/verification/auction/permission workflows. The accessibility failures prevent an unqualified acceptance verdict.
+
+Retained isolated state: seller vehicle 1 verified with two photographs; auction 1 scheduled; vehicle 3 privately rejected with one photograph; deleted vehicle 2/photo 4 absent. The second account owns no vehicle. VIN evidence count 1. QA records are local disposable records only; no existing project data was changed. No source fixes, commits, pushes, merges, GitHub actions, payments, bids or MagicDraw changes were performed.
+
+At completion the temporary QA browser drivers/browsers, isolated Django backend, lifecycle worker and Vite process were stopped. The database, media, tooling, logs and 17 acceptance screenshots remain in `.qa-browser/` for review. `git diff --check` passed; the only tracked modification is this report.
+
+## Targeted fixes and actual verification — 2026-12-04
+
+**Final acceptance verdict: PASS for this requested local browser acceptance scope.** All three findings above are resolved. No remaining failure was observed in the requested checks. This verdict does not extend to production readiness, other browser engines, full assistive-technology certification or payment-provider transactions.
+
+### Minimal implementation
+
+- `frontend/src/components/ui/index.tsx`: shared Modal creates a stable unique heading ID with React useId and references it through aria-labelledby. Existing close behavior and vehicle keyboard/focus code were left intact.
+- `frontend/src/app/App.tsx`: mobile button names are `Open navigation menu` and `Close navigation menu`, selected from existing state. aria-expanded uses the same state and aria-controls references the navigation ID. Existing toggle and go/navigation behavior were preserved.
+- `frontend/src/services/apiClient.ts`: recursive formatter turns strings, arrays and nested field errors into readable messages with field paths. Generic detail/message/error/non_field_errors wrappers do not obscure the message; sibling information is retained. Empty/unusable JSON and non-JSON failures fall back to the existing HTTP status message. Requests, credentials, CSRF, JSON/FormData handling, non-success rejection, success JSON and 204 behavior remain unchanged.
+
+No backend code, models, migrations, dependency manifests, lockfiles, styles or unrelated components were changed. The previous report changes were retained. No staging, commit, push, merge, GitHub action or MagicDraw operation occurred.
+
+### Required automated checks actually executed after the source changes
+
+| Check | Actual result |
+| --- | --- |
+| backend `.venv/Scripts/python.exe manage.py check` | PASS, no issues |
+| backend `.venv/Scripts/python.exe manage.py test` | PASS, all **54 tests in 16.027 seconds**; test database created/destroyed |
+| backend `.venv/Scripts/python.exe manage.py makemigrations --check --dry-run` | PASS, no changes detected |
+| frontend `npm.cmd run typecheck` | PASS, tsc --noEmit |
+| frontend `npm.cmd run build` | PASS, 55 modules, Vite build completed |
+| `git diff --check` | PASS |
+
+The first backend command used the wrong relative interpreter path and did not execute; the corrected commands above all completed. No subsequent source changes invalidated these checks. Tests used Django's test database; migration consistency was a dry run. Existing development data was not reset or migrated.
+
+### Reused headed-browser environment and actual results
+
+Reused the existing `.qa-browser/` Playwright/Chromium installation, QA settings/database/media, generated image files and dedicated accounts. Preserved all previous artifacts. Restarted only the temporary local Django, Vite, lifecycle worker and headed browser driver. New work used dedicated vehicle 4 and disposable vehicle 5. Existing private QA vehicle 3 was used only for a non-destructive final dialog accessibility snapshot. Application interactions used real frontend forms/API endpoints unless explicitly identified as formatter fixtures or browser-module calls below.
+
+| Actions actually performed | Expected | Observed | Result / evidence |
+| --- | --- | --- | --- |
+| At 390×844, opened and closed mobile menu; reopened then clicked navigation links | Accessible label and expanded state follow menu; link navigation closes it | Closed: `Open navigation menu`, aria-expanded=false; open: `Close navigation menu`, aria-expanded=true. aria-controls resolves to main-navigation. Toggle and Vehicles/My auctions links worked; state returned to closed after navigation | PASS; [closed](.qa-browser/fix-01-mobile-closed.png), [open](.qa-browser/fix-02-mobile-open.png), [authenticated menu](.qa-browser/fix-12-mobile-labelled.png) |
+| Opened Delete vehicle and queried dialog by accessible name | Named dialog | `getByRole('dialog', {name:'Delete vehicle?'})` found the dialog; heading ID connected through aria-labelledby | PASS; [dialog](.qa-browser/fix-05-named-dialog.png), `.qa-browser/fix-dialog-accessibility.txt` |
+| In named dialog, Tab/Shift+Tab; Escape | Preserve focus trapping/restoration | Initial Close focus; Tab Keep → Confirm → Close; reverse wrap to Confirm; Escape closed dialog and restored Delete vehicle focus | PASS; assertions in `.qa-browser/fix-seller-smoke.js` and successful seller results |
+| Reopened dialog, Keep vehicle; reopened, Close | Keep content unchanged | Both dismissals worked; vehicle/photo remained and were reopened after refresh | PASS |
+| Submitted invalid login, then signed in correctly | Preserve authentication errors/success | Live invalid login HTTP 401 with `Invalid email or password.`; correct credentials signed in | PASS, actual UI and backend |
+| Opened Add vehicle | Empty form | All five controls empty | PASS |
+| Submitted empty required Make; years 1800/2027 | Preserve native validation | Missing value, rangeUnderflow and rangeOverflow checks passed | PASS |
+| Submitted BADVIN and 17-character VIN ending I | Reject invalid VIN with readable field information | Both live HTTP 400. UI displayed `Vin: VIN must contain 17 letters/digits, excluding I, O and Q.` without JSON braces; form values retained | PASS; [VIN error](.qa-browser/fix-03-readable-vin.png) |
+| Added Honda Accord 2003 with standard QA VIN/description | Create actual pending vehicle | Vehicle 4 persisted as pending | PASS |
+| Opened Edit; checked prefill; saved edited description | Shared form prefill and persistence | Description prefilled and updated to `Corrected UI smoke edited description` | PASS |
+| Entered UNSAVED description; Cancel; reopened | Cancel without save | Edited saved description remained | PASS |
+| Uploaded two real PNG files through actual browser file input | Store/render multiple photos | Photos 6/7 created; editor/gallery rendered | PASS |
+| Saved caption/order, changed primary, removed one photo | Persist photo mutations | Surviving photo 6 caption `Corrected QA caption`, order 7, primary true; photo 7 removed | PASS |
+| Selected fake PNG text content through real file input | Readable invalid-file error | HTTP 400; UI showed `Use valid JPEG, PNG or WebP images...` without JSON wrappers; useful backend text retained | PASS; [upload error](.qa-browser/fix-04-readable-upload.png) |
+| Reloaded and reopened vehicle 4 | Persist details/photos | Saved description, caption, order and primary remained; actual image decoded with naturalWidth > 0 | PASS; [persisted details](.qa-browser/fix-06-persisted-vehicle.png) |
+| Created disposable vehicle 5, uploaded photo 8, confirmed named delete dialog | Delete actual QA record/photo/file | DELETE 200, list entry gone. Supplementary ORM/filesystem comparison exactly matched pre-test vehicle IDs, photo IDs and all media filenames | PASS; [deleted list](.qa-browser/fix-07-deleted.png), `.qa-browser/fix-delete-storage-result.txt` |
+| Administrator opened pending vehicle 4; empty and whitespace reason; then valid rejection | Preserve mandatory reason | Empty/spaces disabled Reject. Entered `Correct the QA description after accessibility fixes.`; actual rejection HTTP 200 | PASS; [admin reason](.qa-browser/fix-08-admin-reason.png) |
+| Seller reopened rejected vehicle, reloaded and reopened again | Persistent authorized reason | Exact reason visible before/after refresh | PASS; [owner reason](.qa-browser/fix-09-owner-rejected.png) |
+| Seller edited description and saved | Clear rejection and resubmit pending | New `Final corrected accessibility QA description`; old reason disappeared; subsequent admin pending queue contained vehicle 4 | PASS |
+| Created real auction draft for pending vehicle 4; attempted publication | Preserve shared Auction Management error handling | Auction 2 saved; publish HTTP 400, readable `The vehicle must be verified before publication.` | PASS; [auction error](.qa-browser/fix-10-auction-readable-error.png) |
+| Administrator imported VIN through real button | Live import works | HTTP 200, evidence 2: NHTSA vPIC / HONDA / Accord / model year 2003 / manufacturing_year null | PASS LIVE; [VIN review](.qa-browser/fix-11-live-vin-approval.png) |
+| Checked year-review requirement; approved with blank rejection reason | Separate year review; no reason needed for approval | Approval disabled before year review; enabled after checkbox; actual approval HTTP 200 with reason empty | PASS |
+| Seller confirmed auction 2 publication after approval | Shared client handles successful publication | HTTP 200, scheduled auction; draft edit control absent | PASS |
+| Seller reopened published vehicle | Preserve mutation protection | Vehicle Edit/Delete controls absent | PASS |
+| Signed out; opened public catalogue/details | Real public details/gallery and auth transitions work | Actual vehicle 4 description/photo rendered, image decoded, scheduled auction shown | PASS; [public regression](.qa-browser/fix-13-public-regression.png) |
+| Browser imported actual shared authApi, auctionApi and paymentsApi; made live requests | Shared-client compatibility beyond vehicles | Session returned current user; public auction list loaded; payment history loaded. Empty billing input rejected with `Full name is required.`; dedicated QA billing create/edit returned expected data; delete returned undefined on 204 and item disappeared | PASS; live browser-module API calls, not payment UI clicks; `.qa-browser/fix-compat-admin-results.json` |
+| Eight isolated browser-routed error fixtures through real apiRequest | Handle nested field maps, arrays, string bodies, generic wrappers, extra useful fields, null/empty payloads | All exact expected readable messages matched; nested paths and both messages in arrays retained; sibling retry_after retained | PASS synthetic formatter coverage; `.qa-browser/fix-client-check.js`, `.qa-browser/fix-client-results.json` |
+| Non-JSON failure fixtures for HTTP 401/403/500; successful 204 fixture | Preserve failure fallback and empty success | Rejected with HTTP status messages; 204 returned undefined | PASS synthetic HTTP compatibility coverage; separate from live tests |
+| Captured frontend pageerror events | No uncaught application JavaScript failures | Empty array | PASS; `.qa-browser/fix-browser-errors.json` |
+
+Screenshots demonstrate rendered state; accessibility names/states are additionally recorded in `.qa-browser/fix-dialog-accessibility.txt`, `.qa-browser/fix-mobile-open-accessibility.txt` and `.qa-browser/fix-mobile-closed-accessibility.txt`. New network evidence is `.qa-browser/fix-browser-network.json`; it includes intentionally rejected requests and clearly named synthetic `qa-client-check` fixtures. All such routes were removed before live application checks. No VIN response was mocked or inserted.
+
+Automation corrections: invalid login correctly returns 401, not the driver's initial expected 400; the login message is not a role=alert element. An attempted file selection before the newly saved page became enabled was retried after waiting for readiness. The driver initially used the wrong auction-module export/path; corrected to the actual auctionApi export. A final modal snapshot initially targeted a vehicle already linked to a draft auction (correctly not deletable); switched to the separate private QA record. These driver failures were corrected and the affected checks completed; they were not treated as application passes until observed. Full logs/results remain in the untracked QA directory.
+
+### Final scope, retained state and limits
+
+All six Vehicle Management use cases were smoke-tested again: add, edit, photos, view, confirmed deletion and administrator VIN verification. All three requested defects now pass. Earlier successful permission checks remain historical evidence and were not claimed as newly rerun cross-user security tests. Full screen-reader testing, other browser engines, production concurrency/storage behavior, live Stripe checkout/webhooks and actual bidding were NOT TESTED in this fix run. No money or bid was submitted. Manufacturing year was separately acknowledged in the workflow; the provider supplies model year, not documentary manufacturing-date evidence.
+
+Retained additions are isolated vehicle 4 (verified, photo 6), evidence 2 and scheduled auction 2. Disposable vehicle 5/photo 8 are gone. The dedicated billing row was soft-deleted through the actual API. Previous QA accounts/data/artifacts remain intact. No existing application data was deleted. `.qa-browser/` remains entirely untracked and unstaged, including its credentials, database, media, logs, driver code and 13 new screenshots.
+
+Temporary headed browser/driver, isolated Django backend, lifecycle worker and Vite were stopped after verification. Final listener inspection found none on QA ports 8000, 5173 or 9333. `git diff --check` passed and the staging area is empty. Only the three targeted frontend source files and this report are modified among tracked files.
