@@ -1,3 +1,4 @@
+import {VehicleDetails} from '../vehicles/pages/VehicleDetailsPage';
 import { useEffect, useState } from 'react';
 import { auctionApi, type Auction, type Cancellation, type Draft, type VehicleOption } from './api/auctionsApi';
 import type { User } from '../auth/api/authApi';
@@ -77,7 +78,7 @@ export function AuctionsModule({mode,user,go,notify}:{mode:'public'|'mine'|'admi
    <div className="auction-grid">{requests.map(r=><Card key={r.id}><Status>{label(r.status)}</Status><h2>{r.title}</h2><p>{r.requester} · {date(r.requested_at)}</p><p>{r.reason}</p><Button onClick={()=>void run(async()=>{setSelected(await auctionApi.detail(r.auction_id));setReview(r);setReason('');setDecision('approved');setScreen('review');})}>{r.status==='pending'?'Review request':'View decision'}</Button></Card>)}</div>
   </>}
   {screen==='details'&&selected&&<Card>
-   <Status>{label(selected.status)}</Status>
+   {selected.vehicle?<VehicleDetails vehicle={selected.vehicle}/>:<p>Vehicle details are private or awaiting verification.</p>}<Status>{label(selected.status)}</Status>
    <dl className="auction-facts"><dt>Starting price</dt><dd>{money(selected.starting_price)}</dd><dt>Minimum increment</dt><dd>{money(selected.minimum_bid_increment)}</dd><dt>Start</dt><dd>{date(selected.start_at)}</dd><dt>End</dt><dd>{date(selected.end_at)}</dd><dt>Current highest bid</dt><dd>{money(selected.current_bid)}</dd><dt>Final price</dt><dd>{money(selected.final_price)}</dd><dt>Result</dt><dd>{selected.status==='completed'?(selected.winner_id===null?'No winning bid':selected.winner_id===user?.id?'You won this auction':'Auction has a winner'):selected.status==='cancelled'?'Cancelled — no sale':'Not ended'}</dd></dl>
    {selected.status==='cancelled'&&<p role="status">This auction was cancelled. No further bids are accepted.</p>}
    {selected.mine&&selected.cancellation_requests.map(r=><div key={r.id} className="info-box"><div><strong>Cancellation {label(r.status)}</strong><p>{r.reason}</p><p>{r.decision_reason}</p></div></div>)}

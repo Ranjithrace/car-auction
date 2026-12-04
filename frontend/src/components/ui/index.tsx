@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 export function Icon({ name, size = 18 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
@@ -197,11 +197,12 @@ export function Modal({
   onClose: () => void;
   footer: ReactNode;
 }) {
+  const titleId = useId();
   return (
-    <div className="modal-wrap" role="dialog" aria-modal="true">
+    <div className="modal-wrap" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <div className="modal">
         <div className="modal-head">
-          <h2>{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           <button onClick={onClose} aria-label="Close">
             ×
           </button>

@@ -1,46 +1,6 @@
-import { useState, type ReactNode } from "react";
-import { Button, Field, PageTitle, Card } from "../../../components/ui/index";
-import type { Page } from "../../../types/navigation";
-import { imgs } from "../../../data/mockData";
-
-export function VehiclePhotos({ go, notify }: { go: (p: Page) => void; notify: (m: string) => void }) {
-  return (
-    <main className="container">
-      <PageTitle
-        back={() => go("my-vehicles")}
-        eyebrow="Seller vehicle"
-        title="Vehicle photographs"
-        copy="2021 Porsche 911 Carrera S"
-        actions={
-          <Button icon="upload" onClick={() => notify("Photo upload simulated")}>
-            Upload photos
-          </Button>
-        }
-      />
-      <div className="photo-grid">
-        {[imgs.porsche, imgs.orange, imgs.mercedes].map((src, i) => (
-          <Card className="photo-card" key={src}>
-            <div className="image-wrap">
-              <img src={src} alt="Vehicle" />
-              {i === 0 && <span className="primary-tag">Primary</span>}
-            </div>
-            <Field label="Caption">
-              <input
-                defaultValue={["Front three-quarter view", "Exterior detail", "Rear profile"][i]}
-              />
-            </Field>
-            <div className="photo-actions">
-              <span>Display order {i + 1}</span>
-              <button
-                onClick={() => notify(i ? "Set as primary photo" : "Already the primary photo")}
-              >
-                {i ? "Make primary" : "Primary photo"}
-              </button>
-              <button onClick={() => notify("Photo removed")}>Remove</button>
-            </div>
-          </Card>
-        ))}
-      </div>
-    </main>
-  );
+import {Button,Card,Field} from '../../../components/ui';
+import {vehiclesApi,type Vehicle,type Photo} from '../api/vehiclesApi';
+export function VehiclePhotos({vehicle:v,run,updated}:{vehicle:Vehicle;run:(a:()=>Promise<void>)=>void;updated:(v:Vehicle)=>void}){
+ return <section><h2>Photographs</h2><p>Up to 10 JPEG, PNG or WebP images, 5 MB each; 32?8000 pixels and at most 24 megapixels.</p><Field label="Upload photographs"><input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={e=>{const f=e.target.files;if(f?.length)run(async()=>updated(await vehiclesApi.upload(v.id,f)));e.target.value='';}}/></Field><div className="card-grid">{v.photos.map(p=><PhotoEditor key={`${p.id}-${p.caption}-${p.display_order}`} p={p} save={data=>run(async()=>updated(await vehiclesApi.photo(v.id,p.id,data)))} remove={()=>run(async()=>{const result=await vehiclesApi.photo(v.id,p.id);updated(result);if(result.cleanup_pending)throw new Error('Photo record removed; stored file cleanup requires administrator retry.');})}/>)}</div></section>;
 }
+function PhotoEditor({p,save,remove}:{p:Photo;save:(d:unknown)=>void;remove:()=>void}){return <Card><img src={p.url} alt={p.caption||'Vehicle photograph'} style={{width:'100%',height:180,objectFit:'contain'}}/><form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);save({caption:f.get('caption'),display_order:Number(f.get('order'))});}}><Field label="Caption"><input name="caption" maxLength={240} defaultValue={p.caption}/></Field><Field label="Display order"><input name="order" type="number" min={0} max={999} defaultValue={p.display_order}/></Field><Button type="submit">Save photo details</Button></form><Button disabled={p.is_primary} onClick={()=>save({is_primary:true})}>{p.is_primary?'Primary':'Make primary'}</Button><Button variant="danger" onClick={remove}>Remove photo</Button></Card>;}

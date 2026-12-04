@@ -5,3 +5,5 @@ djangorestframework>=3.16,<4
 stripe>=12,<16
 
 python-dotenv
+
+Pillow>=11.3,<14

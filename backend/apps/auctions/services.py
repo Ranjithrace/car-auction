@@ -115,6 +115,7 @@ def publish(user, pk):
     Vehicle.objects.filter(pk=auction.vehicle_id).update(year=F('year'))
     if Auction.objects.filter(vehicle=auction.vehicle, status__in=['scheduled','active']).exclude(pk=pk).exists():
         raise ValidationError('This vehicle already has a scheduled or active auction.')
+    auction.vehicle.refresh_from_db()
     validate_vehicle(auction.vehicle)
     auction.published_at = timezone.now()
     auction.status = 'scheduled' if auction.start_at > auction.published_at else 'active'
