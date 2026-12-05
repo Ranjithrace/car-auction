@@ -9,3 +9,4 @@ urlpatterns += [path('api/accounts/', include('apps.accounts.urls'))]
 urlpatterns += [path('api/auctions/', include('apps.auctions.urls'))]
 
 urlpatterns += [path('api/vehicles/', include('apps.vehicles.urls'))]
+urlpatterns += [path('api/support/', include('apps.support.urls'))]

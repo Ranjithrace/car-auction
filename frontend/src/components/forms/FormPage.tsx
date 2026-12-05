@@ -1,5 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Icon, Button, PageTitle, Card } from "../ui/index";
+import { beginSubmission } from "./submissionLock";
+import "./formPage.css";
 
 export function FormPage({
   back,
@@ -15,27 +17,40 @@ export function FormPage({
   title: string;
   copy: string;
   children: ReactNode;
-  onSubmit: () => void;
+  onSubmit: (data: FormData) => void | Promise<void>;
   submit: string;
 }) {
+  const inFlight = useRef(false);
+  const [pending, setPending] = useState(false);
+
+  async function submitForm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const release = beginSubmission(inFlight);
+    if (!release) return;
+    try {
+      const result = onSubmit(new FormData(event.currentTarget));
+      if (result) {
+        setPending(true);
+        await result;
+      }
+    } finally {
+      release();
+      setPending(false);
+    }
+  }
+
   return (
     <main className="narrow container">
-      <PageTitle back={back} eyebrow={eyebrow} title={title} copy={copy} />
+      <PageTitle back={pending ? undefined : back} eyebrow={eyebrow} title={title} copy={copy} />
       <Card>
-        <form
-          className="form-stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            onSubmit();
-          }}
-        >
-          {children}
-          <div className="form-actions">
-            <Button variant="secondary" onClick={back}>
-              Cancel
-            </Button>
-            <Button type="submit">{submit}</Button>
-          </div>
+        <form onSubmit={submitForm} aria-busy={pending}>
+          <fieldset className="form-stack form-page-fields" disabled={pending}>
+            {children}
+            <div className="form-actions">
+              <Button variant="secondary" onClick={back} disabled={pending}>Cancel</Button>
+              <Button type="submit" disabled={pending}>{pending ? "Saving…" : submit}</Button>
+            </div>
+          </fieldset>
         </form>
       </Card>
     </main>

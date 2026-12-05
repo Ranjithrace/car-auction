@@ -1,0 +1,71 @@
+.support-layout > div {
+  min-width: 0;
+}
+
+.support-table {
+  overflow-x: auto;
+}
+
+.support-table td:first-child {
+  min-width: 9rem;
+  width: 35%;
+  max-width: 22rem;
+  overflow-wrap: anywhere;
+}
+
+.support-chat-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.support-details .title-copy {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.support-details h1,
+.support-dialog strong {
+  overflow-wrap: anywhere;
+}
+
+.support-meta {
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+}
+
+.support-message p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.support-meta dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.support-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(480px, calc(100% - 2rem));
+  border: 0;
+  padding: 0;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+
+.support-dialog .modal-foot {
+  flex-wrap: wrap;
+}
+
+.support-dialog::backdrop {
+  background: rgb(0 0 0 / 48%);
+}
+
+
+@media (max-width: 480px) {
+  .support-details .title-copy h1 {
+    font-size: 1.5rem;
+    line-height: 1.2;
+  }
+}
