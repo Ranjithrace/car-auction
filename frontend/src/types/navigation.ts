@@ -7,6 +7,7 @@ export type Page =
   | "bid"
   | "watchlist"
   | "history"
+  | "buyer-viewings"
   | "viewing"
   | "vehicles"
   | "vehicle"

@@ -16,6 +16,9 @@
 .auction-grid > .card { display: flex; flex-direction: column; align-items: flex-start; }
 .auction-grid > .card > button:last-child { margin-top: auto; align-self: stretch; }
 .auction-grid > .card > p:last-of-type { margin-bottom: 24px; }
+.featured-auctions > .card { min-width: 0; overflow-wrap: anywhere; }
+.auction-photo-placeholder { display: grid; place-items: center; height: 100%; background: #edf1ed; color: #64736c; }
+.auction-workspace .card > form { align-self: stretch; min-width: 0; }
 .auction-filters { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(160px, 220px) auto; align-items: end; gap: 16px; padding: 20px; margin: 0; background: #edf1ed; border: 1px solid #e0e5df; border-radius: 12px; }
 .auction-workspace input, .auction-workspace select, .auction-workspace textarea { width: 100%; min-width: 0; box-sizing: border-box; }
 .auction-workspace textarea { resize: vertical; min-height: 132px; padding: 14px; font: inherit; border: 1px solid #d5dbd5; border-radius: 8px; background: white; }

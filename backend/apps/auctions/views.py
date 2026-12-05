@@ -64,7 +64,7 @@ def auction_data(a, user):
     mine = user.is_authenticated and a.vehicle.owner_id == user.pk
     data = dict(id=a.pk, title=a.title, vehicle_id=a.vehicle_id, owner_id=a.vehicle.owner_id,
                 status=a.status, starting_price=a.starting_price, minimum_bid_increment=a.minimum_bid_increment,
-                start_at=a.start_at, end_at=a.end_at, final_price=a.final_price,
+                start_at=a.start_at, end_at=a.end_at, published_at=a.published_at, final_price=a.final_price,
                 current_bid=bids[0]['amount'] if bids else None, accepted_bid_count=len(bids),
                 winner_id=a.winner_id, paid=a.paid, mine=mine,
                 payable=user.is_authenticated and a.winner_id == user.pk and a.status == 'completed' and not a.paid,

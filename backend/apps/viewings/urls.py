@@ -1,2 +1,10 @@
 from django.urls import path
-urlpatterns = []  # TODO(Django): register routes
+
+from . import views
+
+urlpatterns = [
+    path("mine/", views.mine),
+    path("incoming/", views.incoming),
+    path("auctions/<int:pk>/", views.create),
+    path("<int:pk>/respond/", views.response),
+]
