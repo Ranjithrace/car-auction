@@ -63,3 +63,8 @@ AUTH_PASSWORD_VALIDATORS = [
 MEDIA_ROOT = BASE_DIR / 'media'
 MEDIA_URL = '/private-media/'
 VIN_PROVIDER = os.getenv('VIN_PROVIDER', 'nhtsa')
+
+INSTALLED_APPS += ["apps.support"]
+TAWK_PROPERTY_ID = os.getenv("TAWK_PROPERTY_ID", "").strip()
+TAWK_WIDGET_ID = os.getenv("TAWK_WIDGET_ID", "").strip()
+TAWK_API_KEY = os.getenv("TAWK_API_KEY", "").strip()

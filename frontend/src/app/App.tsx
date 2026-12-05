@@ -15,6 +15,10 @@ import { AdminHome } from "../features/admin/pages/AdminDashboardPage";
 import { PendingCancellations } from "../features/admin/pages/PendingCancellationsPage";
 import { CancellationReview } from "../features/admin/components/CancellationReviewForm";
 import { Profile } from "../features/profile/pages/ProfilePage";
+import { profileInitials } from "../features/profile/initials";
+import { notifySupportSessionChanged } from "../features/support/api/chatSession";
+import { EditProfile } from "../features/profile/pages/EditProfilePage";
+import { CreateSupportRequest } from "../features/support/pages/CreateSupportRequestPage";
 import { Support } from "../features/support/pages/SupportRequestsPage";
 import { SupportDetails } from "../features/support/pages/SupportRequestDetailsPage";
 import { SupportChat } from "../features/support/components/SupportChatPanel";
@@ -27,14 +31,16 @@ export default function App() {
   const [user,setUser]=useState<User|null>(null);
   const [authReady,setAuthReady]=useState(false);
   const [authError,setAuthError]=useState('');
+  const [signingOut, setSigningOut] = useState(false);
   useEffect(()=>{authApi.session().then(({user})=>{setUser(user);setAccount(user?.role??'visitor');if(user?.role==='admin')setPage('admin');else if(user && new URLSearchParams(location.search).has('payment'))setPage('payments');else if(!user && new URLSearchParams(location.search).has('payment'))setPage('login');}).catch(e=>setAuthError(String(e))).finally(()=>setAuthReady(true));},[]);
   const [account, setAccount] = useState<Account>("visitor");
   const [page, setPage] = useState<Page>("home");
+  const [supportRequestId, setSupportRequestId] = useState<number | null>(null);
   const [selectedAuction, setSelectedAuction] = useState(auctions[0]);
   const [watchlist, setWatchlist] = useState<number[]>([2]);
   const [bids, setBids] = useState([{ auction: 3, amount: 124000, date: "10 Jun 2025, 14:42" }]);
   const [modal, setModal] = useState<
-    "vehicle-delete" | "auction-delete" | "support-cancel" | null
+    "vehicle-delete" | "auction-delete" | null
   >(null);
   const [toast, setToast] = useState("");
   const [bidError, setBidError] = useState("");
@@ -73,9 +79,24 @@ export default function App() {
     // Prototype card IDs are not database auction IDs. Open the real catalogue.
     go("auctions");
   };
+  const openSupportRequest = (id: number) => {
+    setSupportRequestId(id);
+    go("support-details");
+  };
   const logout = async () => {
-    try { await authApi.logout(); } catch(e) { notify(String(e)); return; }
+    setSigningOut(true);
+    notifySupportSessionChanged();
+    try {
+      await authApi.logout();
+    } catch (error) {
+      notify(String(error));
+      return;
+    } finally {
+      setSigningOut(false);
+    }
+    notifySupportSessionChanged();
     window.history.replaceState(null,"","/");
+    setSupportRequestId(null);
     setUser(null);
     setAccount("visitor");
     setPage("home");
@@ -135,13 +156,8 @@ export default function App() {
       <div className="header-actions">
         {authenticated ? (
           <>
-            <button className="profile-chip" onClick={() => go("profile")}>
-              <span>
-                {currentName
-                  .split(" ")
-                  .map((x) => x[0])
-                  .join("")}
-              </span>
+            <button className="profile-chip" onClick={() => go("profile")} aria-label="Your profile" title={currentName}>
+              <span aria-hidden="true">{profileInitials(currentName)}</span>
               <div>
                 <strong>{currentName}</strong>
                 <small>
@@ -149,7 +165,7 @@ export default function App() {
                 </small>
               </div>
             </button>
-            <button className="icon-btn" onClick={logout} title="Sign out">
+            <button className="icon-btn" onClick={logout} disabled={signingOut} title="Sign out">
               <Icon name="logout" />
             </button>
           </>
@@ -172,6 +188,8 @@ export default function App() {
       return (
         <Login
           onLogin={(u) => {
+            notifySupportSessionChanged();
+            setSupportRequestId(null);
             setUser(u);
             const a = u.role;
             setAccount(a);
@@ -502,67 +520,29 @@ export default function App() {
       return <PendingCancellations go={go} hasNew={cancelPending} />;
     if (page === "cancellation-review") return <CancellationReview go={go} notify={notify} />;
     if (page === "profile")
-      return <Profile name={currentName} email={user?.email??""} account={account} buyer={buyer} go={go} />;
+      return <Profile key={user?.id} buyer={buyer} go={go} />;
     if (page === "profile-edit")
-      return (
-        <FormPage
-          back={() => go("profile")}
-          eyebrow="Account"
-          title="Edit profile"
-          copy="Profile editing is not implemented yet."
-          onSubmit={() => {
-            notify("Profile editing is not implemented yet");
-            go("profile");
-          }}
-          submit="Save changes"
-        >
-          <Field label="Display name">
-            <input defaultValue={currentName} />
-          </Field>
-          <Field label="Email address">
-            <input
-              type="email"
-              defaultValue={user?.email??""}
-            />
-          </Field>
-          <Field label="Phone number">
-            <input type="tel" defaultValue="+44 7700 900 154" />
-          </Field>
-          <Field label="Account status">
-            <input value="Active" disabled />
-          </Field>
-        </FormPage>
-      );
+      return <EditProfile key={user?.id} back={() => go("profile")} onSaved={(updated) => {
+        notifySupportSessionChanged();
+        setUser(updated);
+        go("profile");
+        notify("Profile updated.");
+      }} />;
     if (["billing", "billing-form", "payments", "payment-details", "pay", "payment-status", "receipt"].includes(page))
       return <PaymentsModule initial={page === "billing" || page === "billing-form" ? "billing" : page === "pay" ? "pay" : "history"} exit={() => go("profile")} />;
-    if (page === "support") return <Support go={go} />;
+    if (page === "support" || (page === "support-details" && supportRequestId === null))
+      return <Support key={user?.id} go={go} open={openSupportRequest} />;
     if (page === "support-form")
-      return (
-        <FormPage
-          back={() => go("support")}
-          eyebrow="Customer support"
-          title="Create support request"
-          copy="Tell our support team how they can help."
-          onSubmit={() => {
-            notify("Support request created");
-            go("support");
-          }}
-          submit="Submit request"
-        >
-          <Field label="Subject">
-            <input required placeholder="Brief summary of your issue" />
-          </Field>
-          <Field label="Description">
-            <textarea
-              required
-              rows={7}
-              placeholder="Include any details that will help us understand the issue…"
-            />
-          </Field>
-        </FormPage>
-      );
-    if (page === "support-details") return <SupportDetails go={go} setModal={setModal} />;
-    if (page === "chat") return <SupportChat go={go} />;
+      return <CreateSupportRequest key={user?.id} back={() => go("support")} onCreated={(id) => {
+        openSupportRequest(id);
+        notify("Support request created.");
+      }} />;
+    if (page === "support-details" && supportRequestId !== null)
+      return <SupportDetails key={`${user?.id}-${supportRequestId}`} id={supportRequestId} back={() => go("support")} />;
+    if (page === "chat" && user)
+      return signingOut
+        ? <main className="narrow container" role="status">Signing out…</main>
+        : <SupportChat key={user.id} accountId={user.id} go={go} />;
     return null;
   };
 
@@ -600,33 +580,6 @@ export default function App() {
           <p>
             Delete the draft auction for <strong>2021 Porsche 911 Carrera S</strong>? This action
             cannot be undone.
-          </p>
-        </Modal>
-      )}
-      {modal === "support-cancel" && (
-        <Modal
-          title="Cancel support request?"
-          onClose={() => setModal(null)}
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setModal(null)}>
-                Keep request
-              </Button>
-              <Button
-                variant="danger"
-                onClick={() => {
-                  setModal(null);
-                  notify("Support request cancelled");
-                  go("support");
-                }}
-              >
-                Confirm cancellation
-              </Button>
-            </>
-          }
-        >
-          <p>
-            Support will stop working on <strong>SR-1048 · Payment receipt not available</strong>.
           </p>
         </Modal>
       )}

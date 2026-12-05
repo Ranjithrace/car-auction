@@ -3,10 +3,13 @@ from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.db import IntegrityError
+from django.db import DatabaseError, IntegrityError
 from django.http import JsonResponse
 from django.views.decorators.csrf import ensure_csrf_cookie, csrf_protect
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
+
+from .services import get_profile, profile_data, update_profile
 
 User = get_user_model()
 
@@ -65,3 +68,26 @@ def signin(request):
 def signout(request):
     logout(request)
     return JsonResponse({'user': None})
+
+
+@never_cache
+@require_http_methods(["GET", "PUT"])
+@csrf_protect
+def profile(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"detail": "Sign in to view your profile."}, status=401)
+    user = request.user
+    try:
+        if request.method == "PUT":
+            user, details = update_profile(user, read_json(request))
+        else:
+            details = get_profile(user)
+        return JsonResponse({**account_data(user), "profile": profile_data(user, details)})
+    except ValidationError as exc:
+        return JsonResponse({"detail": " ".join(exc.messages)}, status=400)
+    except IntegrityError:
+        return JsonResponse({"detail": "An account with this email already exists."}, status=409)
+    except User.DoesNotExist:
+        return JsonResponse({"detail": "Your profile is unavailable."}, status=404)
+    except DatabaseError:
+        return JsonResponse({"detail": "Your profile could not be retrieved or saved."}, status=503)

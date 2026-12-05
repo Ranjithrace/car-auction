@@ -1,4 +1,8 @@
-"""Minimum shared account model: Django's built-in User.
-Use settings.AUTH_USER_MODEL for foreign keys and get_user_model() at runtime.
-The team must agree on any custom user model before starting a shared database.
-"""
+from django.conf import settings
+from django.db import models
+
+
+class AccountProfile(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    phone = models.CharField(max_length=32, blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)

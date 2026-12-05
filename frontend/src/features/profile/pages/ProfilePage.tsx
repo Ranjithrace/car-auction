@@ -1,21 +1,27 @@
-import { useState, type ReactNode } from "react";
 import { Icon, Button, Status, PageTitle, Card } from "../../../components/ui/index";
-import { Billing } from "../../payments/pages/BillingInformationPage";
-import type { Page, Account } from "../../../types/navigation";
+import { useApiData } from "../../../services/useApiData";
+import type { Page } from "../../../types/navigation";
+import { profileApi } from "../api/profileApi";
+import { profileInitials } from "../initials";
 
-export function Profile({
-  name,
-  email,
-  account,
-  buyer,
-  go,
-}: {
-  name: string;
-  email: string;
-  account: Account;
-  buyer: boolean;
-  go: (p: Page) => void;
-}) {
+export function Profile({ buyer, go }: { buyer: boolean; go: (p: Page) => void }) {
+  const { data, error, retry } = useApiData(profileApi.get);
+  if (!data) return (
+    <main className="container">
+      <PageTitle title="Your profile" />
+      <Card>
+        {error ? (
+          <div className="form-stack">
+            <p role="alert">Profile unavailable. {error}</p>
+            <div><Button variant="secondary" onClick={retry}>Try again</Button></div>
+          </div>
+        ) : <p role="status">Loading profile…</p>}
+      </Card>
+    </main>
+  );
+  const { name, email, role } = data.user;
+  const { phone, status } = data.profile;
+  const statusLabel = status === "active" ? "Active" : "Inactive";
   return (
     <main className="container">
       <PageTitle
@@ -30,19 +36,14 @@ export function Profile({
       />
       <div className="profile-layout">
         <Card className="profile-card">
-          <div className="large-avatar">
-            {name
-              .split(" ")
-              .map((x) => x[0])
-              .join("")}
-          </div>
+          <div className="large-avatar" aria-hidden="true">{profileInitials(name)}</div>
           <div>
             <h2>{name}</h2>
             <p>
-              {account === "user" ? "Buyer & Seller" : "Administrator"}{" "}
+              {role === "user" ? "Buyer & Seller" : "Administrator"}{" "}
               account
             </p>
-            <Status>Active</Status>
+            <Status>{statusLabel}</Status>
           </div>
         </Card>
         <Card>
@@ -60,11 +61,11 @@ export function Profile({
             </div>
             <div>
               <span>Phone number</span>
-              <strong>Not provided</strong>
+              <strong>{phone || "Not provided"}</strong>
             </div>
             <div>
               <span>Account status</span>
-              <strong>Active</strong>
+              <strong>{statusLabel}</strong>
             </div>
           </div>
         </Card>
