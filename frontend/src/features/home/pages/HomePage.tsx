@@ -1,11 +1,12 @@
-import { useState, type ReactNode } from "react";
 import { Icon, Button } from "../../../components/ui/index";
-import { AuctionCard } from "../../auctions/components/AuctionCard";
-import { Profile } from "../../profile/pages/ProfilePage";
-import { Billing } from "../../payments/pages/BillingInformationPage";
-import { Support } from "../../support/pages/SupportRequestsPage";
 import type { Page, Account } from "../../../types/navigation";
-import { auctions, formatMoney } from "../../../data/mockData";
+import { useApiData } from "../../../services/useApiData";
+import { auctionApi } from "../../auctions/api/auctionsApi";
+import { date, money } from "../../auctions/auctionDisplay";
+import { AuctionCard } from "../../auctions/components/AuctionCard";
+import { ReadState } from "../../bidding/participationUi";
+
+const loadFeatured = () => auctionApi.list(false, "?status=active");
 
 export function Home({
   account,
@@ -18,8 +19,11 @@ export function Home({
   buyer: boolean;
   seller: boolean;
   go: (p: Page) => void;
-  openAuction: (a?: (typeof auctions)[0]) => void;
+  openAuction: (id: number) => void;
 }) {
+  const { data, error, retry } = useApiData(loadFeatured);
+  const featured = data?.auctions.slice(0, 3) ?? [];
+  const live = featured[0];
   return (
     <main>
       <section className="hero">
@@ -43,21 +47,21 @@ export function Home({
               </Button>
             </div>
           </div>
-          <div className="hero-auction">
+          {live && <div className="hero-auction">
             <span className="live-dot">Live auction</span>
-            <h3>2021 Porsche 911 Carrera S</h3>
+            <h3>{live.title}</h3>
             <div>
-              <span>Current bid</span>
-              <strong>{formatMoney(92400)}</strong>
+              <span>{live.current_bid === null ? "Starting price" : "Current bid"}</span>
+              <strong>{money(live.current_bid ?? live.starting_price)}</strong>
             </div>
             <div>
-              <span>Ends in</span>
-              <strong>04h 28m</strong>
+              <span>Ends</span>
+              <strong>{date(live.end_at)}</strong>
             </div>
-            <button onClick={() => openAuction(auctions[0])}>
+            <button onClick={() => openAuction(live.id)}>
               View live auction <Icon name="arrow" />
             </button>
-          </div>
+          </div>}
         </div>
       </section>
       <section className="container home-section">
@@ -70,10 +74,10 @@ export function Home({
             View all auctions <Icon name="arrow" />
           </button>
         </div>
-        <div className="card-grid">
-          {auctions.slice(0, 3).map((a) => (
-            <AuctionCard key={a.id} a={a} open={() => openAuction(a)} />
-          ))}
+        <ReadState error={error} retry={retry} loading={!data} />
+        {data && featured.length === 0 && <p>No auctions are open for bidding right now.</p>}
+        <div className="card-grid featured-auctions">
+          {featured.map(auction => <AuctionCard key={auction.id} auction={auction} open={() => openAuction(auction.id)} />)}
         </div>
       </section>
       {account !== "visitor" && (
@@ -99,6 +103,12 @@ export function Home({
                     title="Bidding history"
                     copy="Review your bids"
                     onClick={() => go("history")}
+                  />
+                  <Quick
+                    icon="eye"
+                    title="My viewing requests"
+                    copy="See seller responses and confirmed times"
+                    onClick={() => go("buyer-viewings")}
                   />
                   <Quick
                     icon="card"

@@ -65,6 +65,8 @@ MEDIA_URL = '/private-media/'
 VIN_PROVIDER = os.getenv('VIN_PROVIDER', 'nhtsa')
 
 INSTALLED_APPS += ["apps.support"]
+INSTALLED_APPS += ["apps.bidding", "apps.viewings"]
+AUCTION_BID_READER = "apps.bidding.services.read_accepted_bids"
 TAWK_PROPERTY_ID = os.getenv("TAWK_PROPERTY_ID", "").strip()
 TAWK_WIDGET_ID = os.getenv("TAWK_WIDGET_ID", "").strip()
 TAWK_API_KEY = os.getenv("TAWK_API_KEY", "").strip()

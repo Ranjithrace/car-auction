@@ -1,74 +1,46 @@
-import { useState, type ReactNode } from "react";
-import { Button, Field, PageTitle, Card } from "../../../components/ui/index";
-import type { Page } from "../../../types/navigation";
+import { useState } from "react";
+import { Button, Field } from "../../../components/ui";
+import { useParticipationAction } from "../../bidding/participationUi";
+import { viewingsApi, type Viewing, type ResponseAction } from "../api/viewingsApi";
 
-export function ViewingResponse({
-  go,
-  setStatus,
-  notify,
-}: {
-  go: (p: Page) => void;
-  setStatus: (s: string) => void;
-  notify: (m: string) => void;
+export function ViewingResponse({ viewing, onSaved, close }: {
+  viewing: Viewing;
+  onSaved: (viewing: Viewing) => void;
+  close: () => void;
 }) {
-  const [response, setResponse] = useState("Accepted");
-  return (
-    <main className="narrow container">
-      <PageTitle
-        back={() => go("seller-viewings")}
-        eyebrow="Seller response"
-        title="Respond to viewing request"
-        copy="2020 Lamborghini Huracán EVO"
-      />
-      <Card>
-        <div className="request-summary">
-          <div>
-            <span>Requested by</span>
-            <strong>Maya Chen</strong>
-          </div>
-          <div>
-            <span>Requested date & time</span>
-            <strong>18 Jun 2025, 14:30</strong>
-          </div>
-        </div>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setStatus(response);
-            notify(`Viewing request ${response.toLowerCase()}`);
-            go("seller-viewings");
-          }}
-          className="form-stack"
-        >
-          <Field label="Response">
-            <select value={response} onChange={(e) => setResponse(e.target.value)}>
-              <option>Accepted</option>
-              <option>Rejected</option>
-              <option>Alternative suggested</option>
-            </select>
-          </Field>
-          {response === "Alternative suggested" && (
-            <Field label="Suggested date and time">
-              <input type="datetime-local" defaultValue="2025-06-19T11:00" />
-            </Field>
-          )}
-          {response === "Rejected" && (
-            <Field label="Rejection reason">
-              <textarea
-                required
-                rows={4}
-                placeholder="Explain why this viewing cannot be arranged…"
-              />
-            </Field>
-          )}
-          <div className="form-actions">
-            <Button variant="secondary" onClick={() => go("seller-viewings")}>
-              Cancel
-            </Button>
-            <Button type="submit">Send response</Button>
-          </div>
-        </form>
-      </Card>
-    </main>
-  );
+  const [decision, setDecision] = useState<ResponseAction>("accept");
+  const [reason, setReason] = useState("");
+  const [alternative, setAlternative] = useState("");
+  const submission = useParticipationAction();
+
+  return <form className="form-stack" aria-busy={submission.busy} onSubmit={event => {
+    event.preventDefault();
+    void submission.run(async () => {
+      const response = decision === "accept" ? { action: decision } as const
+        : decision === "reject" ? { action: decision, rejection_reason: reason } as const
+        : { action: decision, rejection_reason: reason, suggested_viewing_at: new Date(alternative).toISOString() } as const;
+      onSaved(await viewingsApi.respond(viewing.id, response));
+    });
+  }}>
+    <fieldset className="auction-fieldset form-stack" disabled={submission.busy}>
+      <Field label="Response">
+        <select value={decision} onChange={event => setDecision(event.target.value as ResponseAction)}>
+          <option value="accept">Accept requested time</option>
+          <option value="reject">Reject</option>
+          <option value="suggest">Reject and suggest another time</option>
+        </select>
+      </Field>
+      {decision !== "accept" && <Field label="Rejection reason">
+        <textarea required maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} />
+      </Field>}
+      {decision === "suggest" && <Field label="Suggested date and time (your local time)">
+        <input required type="datetime-local" value={alternative} onChange={event => setAlternative(event.target.value)} />
+      </Field>}
+      {submission.error && <p className="form-error" role="alert">{submission.error}</p>}
+      <div className="form-actions">
+        <Button type="submit">{submission.busy ? "Saving…" : "Save response"}</Button>
+        <Button variant="secondary" onClick={close}>Close form</Button>
+      </div>
+    </fieldset>
+  </form>;
 }

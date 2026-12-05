@@ -18,9 +18,9 @@ def account_data(user):
         return {'user': None}
     return {'user': {'id': user.pk, 'email': user.email, 'name': user.get_full_name() or user.get_username(), 'role': 'admin' if user.is_staff else 'user'}}
 
-def read_json(request):
+def read_json(request, *, parse_float=None):
     try:
-        data = json.loads(request.body)
+        data = json.loads(request.body, parse_float=parse_float)
         return data if isinstance(data, dict) else {}
     except (ValueError, UnicodeError):
         return {}

@@ -10,3 +10,5 @@ urlpatterns += [path('api/auctions/', include('apps.auctions.urls'))]
 
 urlpatterns += [path('api/vehicles/', include('apps.vehicles.urls'))]
 urlpatterns += [path('api/support/', include('apps.support.urls'))]
+urlpatterns += [path('api/bids/', include('apps.bidding.urls'))]
+urlpatterns += [path('api/viewings/', include('apps.viewings.urls'))]

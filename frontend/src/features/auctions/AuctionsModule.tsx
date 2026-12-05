@@ -1,20 +1,22 @@
 import {VehicleDetails} from '../vehicles/pages/VehicleDetailsPage';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { auctionApi, type Auction, type Cancellation, type Draft, type VehicleOption } from './api/auctionsApi';
 import type { User } from '../auth/api/authApi';
 import type { Page } from '../../types/navigation';
 import { Button, Card, Field, PageTitle, Status } from '../../components/ui';
+import { AuctionParticipation } from '../bidding/AuctionParticipation';
+import { date, label, money } from './auctionDisplay';
 import './auctions.css';
 
-const money = (x:string|null) => x === null ? '—' : new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR'}).format(Number(x));
-const date = (x:string|null) => x ? new Date(x).toLocaleString() : '—';
-const label = (x:string) => x === 'completed' ? 'Ended' : x.charAt(0).toUpperCase()+x.slice(1);
 const local = (x:string|null) => {if(!x)return ''; const d=new Date(x); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
 const empty:Draft={vehicle_id:'',starting_price:'',minimum_bid_increment:'1.00',start_at:'',end_at:''};
 type Screen = 'list'|'details'|'form'|'publish'|'delete'|'cancel'|'review';
 
-export function AuctionsModule({mode,user,go,notify}:{mode:'public'|'mine'|'admin';user:User|null;go:(p:Page)=>void;notify:(s:string)=>void}) {
- const [screen,setScreen]=useState<Screen>('list');
+export function AuctionsModule({mode,user,go,notify,initialAuctionId,onBack}:{
+  mode:'public'|'mine'|'admin';user:User|null;go:(p:Page)=>void;notify:(s:string)=>void;
+  initialAuctionId?:number;onBack?:()=>void;
+}) {
+ const [screen,setScreen]=useState<Screen>(initialAuctionId === undefined ? 'list' : 'details');
  const [items,setItems]=useState<Auction[]>([]);
  const [requests,setRequests]=useState<Cancellation[]>([]);
  const [selected,setSelected]=useState<Auction|null>(null);
@@ -28,12 +30,14 @@ export function AuctionsModule({mode,user,go,notify}:{mode:'public'|'mine'|'admi
  const [loading,setLoading]=useState(true);
  const [query,setQuery]=useState('');
  const [status,setStatus]=useState('');
+ const detailRevision = useRef(0);
 
  async function refresh(){
   if(mode==='admin')setRequests((await auctionApi.requests()).requests);
   else setItems((await auctionApi.list(mode==='mine')).auctions);
  }
  useEffect(()=>{
+  if(initialAuctionId !== undefined)return;
   let alive=true;
   const load=()=> (mode==='admin'?auctionApi.requests():auctionApi.list(mode==='mine')).then(result=>{
    if(!alive)return;
@@ -41,32 +45,47 @@ export function AuctionsModule({mode,user,go,notify}:{mode:'public'|'mine'|'admi
   }).catch(e=>{if(alive)setError(e.message);}).finally(()=>{if(alive)setLoading(false);});
   void load(); const timer=window.setInterval(load,15000);
   return ()=>{alive=false;window.clearInterval(timer);};
- },[mode]);
+ },[mode,initialAuctionId]);
+ const detailId = selected?.id ?? initialAuctionId;
  useEffect(()=>{
-  if(screen!=='details'||!selected)return;
+  if(screen!=='details'||detailId===undefined)return;
   let alive=true;
-  const timer=window.setInterval(()=>{auctionApi.detail(selected.id).then(a=>{if(alive)setSelected(a);}).catch(e=>{if(alive)setError(e.message);});},10000);
+  const load=()=>{
+   const revision=detailRevision.current;
+   auctionApi.detail(detailId).then(a=>{
+    if(alive && revision===detailRevision.current){setSelected(a);setError('');}
+   }).catch(e=>{if(alive && revision===detailRevision.current)setError(e.message);})
+     .finally(()=>{if(alive && initialAuctionId!==undefined)setLoading(false);});
+  };
+  if(initialAuctionId!==undefined)load();
+  const timer=window.setInterval(load,10000);
   return ()=>{alive=false;window.clearInterval(timer);};
- },[screen,selected?.id]);
+ },[screen,detailId,initialAuctionId]);
  async function run(action:()=>Promise<void>){
   if(busy)return;setBusy(true);setError('');
   try{await action();}catch(e){setError(e instanceof Error?e.message:'Request failed.');}finally{setBusy(false);}
  }
- async function open(id:number){setSelected(await auctionApi.detail(id));setScreen('details');setReason('');}
+ async function open(id:number){detailRevision.current++;setSelected(await auctionApi.detail(id));setScreen('details');setReason('');}
+ function bidSaved(amount:string){
+  if(!selected)return;
+  setSelected({...selected,current_bid:amount,accepted_bid_count:selected.accepted_bid_count+1});
+  void run(()=>open(selected.id));
+ }
  async function form(a:Auction|null){
   setVehicles((await auctionApi.vehicles()).vehicles);setSelected(a);
   setDraft(a?{vehicle_id:String(a.vehicle_id),starting_price:a.starting_price??'',minimum_bid_increment:a.minimum_bid_increment,start_at:local(a.start_at),end_at:local(a.end_at)}:{...empty});
   setScreen('form');
  }
  async function done(message:string){notify(message);await refresh();setScreen('list');setReason('');}
- function back(){setScreen('list');setError('');setReason('');}
+ function back(){if(onBack){onBack();return;}setScreen('list');setError('');setReason('');}
  const visible=items.filter(a=>(!query||a.title.toLowerCase().includes(query.toLowerCase()))&&(!status||a.status===status));
  const title=screen==='list'?(mode==='admin'?'Auction cancellation requests':mode==='mine'?'My auctions':'Vehicle auctions'):screen==='form'?(selected?'Edit draft auction':'Create draft auction'):screen==='review'?'Review cancellation request':screen==='cancel'?'Request auction cancellation':screen==='publish'?'Publish auction':screen==='delete'?'Delete draft auction':selected?.title??'Auction';
  return <main className={`container auction-workspace auction-screen-${screen}`}>
-  <PageTitle title={title} eyebrow={mode==='admin'?'Administration':mode==='mine'?'Seller':'Auctions'} back={screen==='list'?undefined:back} actions={screen==='list'&&mode==='mine'?<Button onClick={()=>void run(()=>form(null))} disabled={busy}>Create draft auction</Button>:undefined}/>
+  <PageTitle title={title} eyebrow={mode==='admin'?'Administration':mode==='mine'?'Seller':'Auctions'} back={screen==='list'?undefined:back} actions={screen==='list'&&mode==='mine'?<><Button variant="secondary" onClick={()=>go('seller-viewings')}>Viewing requests</Button><Button onClick={()=>void run(()=>form(null))} disabled={busy}>Create draft auction</Button></>:undefined}/>
   {error&&<div className="info-box" role="alert">{error}</div>}
   {loading?<p role="status">Loading…</p>:null}
   <fieldset disabled={busy} className="auction-fieldset">
+  {screen==='details'&&!selected&&error&&detailId!==undefined&&<Button variant="secondary" onClick={()=>void run(()=>open(detailId))}>Try again</Button>}
   {screen==='list'&&mode!=='admin'&&<>
    <div className="auction-filters"><Field label="Search make or model"><input value={query} onChange={e=>setQuery(e.target.value)}/></Field><Field label="Status"><select value={status} onChange={e=>setStatus(e.target.value)}><option value="">All statuses</option>{(mode==='mine'?['draft','scheduled','active','completed','cancelled']:['scheduled','active','completed','cancelled']).map(s=><option key={s} value={s}>{label(s)}</option>)}</select></Field><Button variant="secondary" onClick={()=>void run(refresh)}>Refresh</Button></div>
    {!loading&&!visible.length&&<p>No auctions found.{mode==='mine'?' Create a draft using one of your vehicles.':''}</p>}
@@ -88,6 +107,8 @@ export function AuctionsModule({mode,user,go,notify}:{mode:'public'|'mine'|'admi
     {selected.payable&&<Button onClick={()=>go('pay')}>Pay for won auction</Button>}
     <Button variant="secondary" onClick={()=>void run(()=>open(selected.id))}>Refresh details</Button>
    </div>
+   {user?.role==='user'&&selected.status!=='draft'&&
+     <AuctionParticipation key={selected.id} auction={selected} notify={notify} bidSaved={bidSaved} openViewings={()=>go('buyer-viewings')}/>}
   </Card>}
   {screen==='form'&&<Card><form className="form-stack" onSubmit={e=>{e.preventDefault();void run(async()=>{await auctionApi.save({...draft,start_at:new Date(draft.start_at).toISOString(),end_at:new Date(draft.end_at).toISOString()},selected?.id);await done('Auction draft saved');});}}>
    <Field label="Vehicle"><select required value={draft.vehicle_id} onChange={e=>setDraft({...draft,vehicle_id:e.target.value})}><option value="">Select your vehicle</option>{vehicles.map(v=><option key={v.id} value={v.id}>{v.title} ({v.verification_status})</option>)}</select></Field>
