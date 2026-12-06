@@ -1,6 +1,6 @@
 # Vehicle Management
 
-Implemented on feature/vehicle-management. No commit, push, MagicDraw changes or payment/bidding replacement.
+Vehicle records, photographs and VIN verification for the auction marketplace.
 
 ## Six use cases
 
@@ -71,9 +71,9 @@ Auction JSON adds an authorized vehicle payload, or null for private/unverified 
 
 ## Local setup
 
-Follow the [project setup](README.md#set-up-on-windows). The local installation includes Pillow and the vehicle migrations. For the latest targeted verification and earlier live VIN evidence, see the [Vehicle QA report](VEHICLE_QA_REPORT.md).
+Follow the [project setup](../README.md#set-up-on-windows). The local installation includes Pillow and the vehicle migrations. For the latest targeted verification and earlier live VIN evidence, see the [Vehicle QA report](VEHICLE_QA_REPORT.md).
 
-## Browser demonstration and remaining checks
+## Vehicle browser checklist
 
 1. Sign in as seller, Add vehicle, verify empty fields, invalid VIN/year errors and persistent creation after refresh.
 2. Edit and confirm existing values. Upload two photos separately; edit captions/order and primary, refresh. Inspect keyboard navigation and narrow-screen layout.
@@ -81,13 +81,13 @@ Follow the [project setup](README.md#set-up-on-windows). The local installation 
 4. As another seller/visitor, request private record and image URLs: both must fail. Unpublished vehicles must stay absent from public Vehicles.
 5. As administrator open pending verification, import live VIN data, compare submission and review manufacturing year. Exercise failure, rejection, correction/resubmission and approval.
 6. Create an auction draft. Publication must fail before verification and succeed afterwards when other conditions pass. Verify public photos/details, blocked edits after publication and blocked vehicle deletion with any auction reference.
-7. Complete the existing auction/payment checklist separately, including live Stripe testing; Vehicle Management does not implement bidding.
+7. For bidding and checkout, continue with the [complete demonstration](../README.md#demonstrate-the-complete-project).
 
-Full interactive browser walkthrough, real-provider coverage, deployed storage outage recovery and cross-process concurrency stress tests remain manual checks. Build success alone does not establish visual acceptance.
+The [vehicle QA report](VEHICLE_QA_REPORT.md) records the browser walkthrough and live VIN approval. Production storage outage recovery and cross-process concurrency stress testing remain open.
 
-## Observed automated checks
+## Historical automated checks
 
-Migration applied successfully. Django check: no issues. Migration consistency: no changes detected. Full Django suite: 42 tests passed (17 vehicle tests plus all 25 existing account/auction/payment tests). Vehicle tests cover creation/validation/injection, permissions, confirmation semantics, database/file cleanup and failure retry, protected history, uploads/order/primary/captions, private images, multipart API, mocked provider success/failure, stale evidence, decisions and publication. Temporary media and executed transaction callbacks are used. No existing tests were removed. TypeScript checking and Vite production build passed. Final rerun results appear in the completion message.
+Migration applied successfully. Django check: no issues. Migration consistency: no changes detected. Full Django suite: 42 tests passed (17 vehicle tests plus all 25 existing account/auction/payment tests). Vehicle tests cover creation/validation/injection, permissions, confirmation semantics, database/file cleanup and failure retry, protected history, uploads/order/primary/captions, private images, multipart API, mocked provider success/failure, stale evidence, decisions and publication. Temporary media and executed transaction callbacks are used. No existing tests were removed. TypeScript checking and Vite production build passed. Later results are in the [vehicle QA report](VEHICLE_QA_REPORT.md).
 
 ## Changed files and shared review
 

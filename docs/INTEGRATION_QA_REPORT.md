@@ -72,4 +72,4 @@ Use the attached newer XMI and **Latest diagrams** exports as the comparison bas
 
 ## Readiness and Git
 
-The integrated project passed all local automated checks and the four targeted browser workflows. Rehearse the external-provider steps on the defense laptop. The changes are unstaged on local `main` at `eb99f15`, with no new commits. The handover folder remains untracked. The reference exports, local environment, development database and earlier QA evidence were preserved.
+The integrated project passed all local automated checks and the four targeted browser workflows. Rehearse the external-provider steps on the defense laptop. These results were recorded before the integration fixes were committed. The fixes were later merged into `main` in PR #6. The reference exports, local environment, development database and earlier QA evidence were preserved.
