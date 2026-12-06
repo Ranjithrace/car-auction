@@ -63,39 +63,15 @@ Official documentation: [NHTSA vPIC API](https://vpic.nhtsa.dot.gov/api/). Model
 
 ## Auction and payment integration
 
-Read AUCTION_MANAGEMENT.md before integration. Existing auction vehicle selection already queries the owner's Vehicle rows. Publication still calls validate_vehicle; pending/rejected vehicles remain blocked. Publication now reloads the vehicle after locking, ensuring current verification is checked.
+See [Auction Management](AUCTION_MANAGEMENT.md) for the shared publication contract. Existing auction vehicle selection already queries the owner's Vehicle rows. Publication still calls validate_vehicle; pending/rejected vehicles remain blocked. Publication now reloads the vehicle after locking, ensuring current verification is checked.
 
 Vehicle mutation first writes related Auction versions, then writes/locks Vehicle and checks dependencies inside atomic(). The first SQL operation is a write, including without auctions, obtaining SQLite writer serialization before eligibility reads. This follows the auction lock order. Conflicts return retryable 409. PostgreSQL/live multiprocess stress testing remains separate; coursework uses SQLite.
 
 Auction JSON adds an authorized vehicle payload, or null for private/unverified legacy details. Actual auction details reuse the gallery. No payment services, completed status, bid reader, price rules or cancellation behavior changed. Existing seed commands remain compatible with blank legacy VINs and trusted fixture verification states. Fixture verification does not establish a successful external lookup.
 
-## PowerShell startup
+## Local setup
 
-Keep the existing database and .env. From repository root:
-
-```powershell
-cd backend
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe manage.py migrate
-.\.venv\Scripts\python.exe manage.py runserver 8000
-```
-
-Second terminal:
-
-```powershell
-cd frontend
-npm.cmd ci
-npm.cmd run dev
-```
-
-Third terminal runs the existing auction lifecycle worker:
-
-```powershell
-cd backend
-.\.venv\Scripts\python.exe manage.py advance_auctions --watch
-```
-
-Open http://localhost:5173. Create staff using manage.py createsuperuser, following existing email-as-username login. Pillow 13.0.0 was already installed. An attempted narrower dependency installation found no package; final constraint Pillow>=11.3,<14 accepts the installed version.
+Follow the [project setup](README.md#set-up-on-windows). The local installation includes Pillow and the vehicle migrations. For the latest targeted verification and earlier live VIN evidence, see the [Vehicle QA report](VEHICLE_QA_REPORT.md).
 
 ## Browser demonstration and remaining checks
 
@@ -117,13 +93,13 @@ Migration applied successfully. Django check: no issues. Migration consistency: 
 
 Vehicle backend: models, serializers, services, views, URLs, apps, admin, new signals/migration/cleanup command/tests. VIN integration: integrations/vin_api.py. Vehicle frontend: API, VehiclesModule, VehicleForm, photo section and details. MyVehicles and administrator verification page exports point to the real shared workspace to avoid duplicate pages.
 
-Shared changes: config/settings.py (private storage/provider), config/urls.py (routes), requirements.txt (Pillow), auction services (refresh after lock), auction views (authorized vehicle payload), actual frontend/src/app/App.tsx (real vehicle workspace), auction API types/module (gallery), apiClient.ts (multipart). Root frontend/src/App.tsx remains an unchanged entry re-export. Existing navigation types and Vite proxy already support these flows. Unrelated prototype home, bidding/watchlist, support and viewing screens remain teammates' scope.
+Shared changes: config/settings.py (private storage/provider), config/urls.py (routes), requirements.txt (Pillow), auction services (refresh after lock), auction views (authorized vehicle payload), actual frontend/src/app/App.tsx (real vehicle workspace), auction API types/module (gallery), apiClient.ts (multipart). Root frontend/src/App.tsx remains an unchanged entry re-export. Existing navigation types and Vite proxy already support these flows.
 
 ## Laboratory defence and later MagicDraw updates
 
 React interface -> shared session/CSRF API client -> Django view -> transactional service -> existing Vehicle/supporting models -> SQLite/private storage or external vPIC API. Responses update the interface; refresh reloads persistent records.
 
-After integration, update MagicDraw relationships for VehiclePhoto, VinEvidence and PhotoCleanup, Vehicle revision/timestamps, authorization boundaries, verification decisions and post-commit cleanup. No MagicDraw file was modified. Coordinate conservative published-content freezing and public eligibility policy before merging. Only Vehicle Management is in scope.
+After integration, update MagicDraw relationships for VehiclePhoto, VinEvidence and PhotoCleanup, Vehicle revision/timestamps, authorization boundaries, verification decisions and post-commit cleanup. No MagicDraw file was modified. Published-content freezing and public eligibility still follow the integrated Vehicle Management rules.
 
 ## Teammate review correction: rejection reasons (2026-12-04)
 

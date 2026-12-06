@@ -113,7 +113,7 @@ This QA changed only:
 
 Pre-existing feature changes reviewed: backend/apps/vehicles/{admin.py,apps.py,models.py,serializers.py,services.py,urls.py,views.py,signals.py}, migration 0003, management package/cleanup command, vehicle tests; backend/integrations/vin_api.py; backend/apps/auctions/{services.py,views.py}; backend/config/{settings.py,urls.py}; backend/requirements.txt; frontend/src/app/App.tsx; frontend/src/services/apiClient.ts; vehicle workspace/API/form/photo/details/MyVehicles files; administrator PendingVerificationsPage/VerificationDetailsPage; auction module/API types; VEHICLE_MANAGEMENT.md. Untracked feature files must be included in the eventual PR. Generated frontend dist is not part of the tracked diff.
 
-No unnecessary rewrite of bidding, payments, support or viewing implementations was found. Shared integration edits warrant teammate review before merging. Existing prototype data elsewhere remains outside Vehicle Management.
+No unnecessary rewrite of bidding, payments, support or viewing implementations was found. Shared integration edits warrant teammate review before merging.
 
 ## Follow-up review (2026-12-04)
 

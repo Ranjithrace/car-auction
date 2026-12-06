@@ -46,7 +46,7 @@ def validate_appointment(auction, buyer, start, now, existing_request=None):
     if start > datetime.max.replace(tzinfo=datetime_timezone.utc) - SLOT:
         raise ValidationError("Choose a date that allows a full one-hour viewing.")
 
-    requests = VehicleViewingRequest.objects.filter(auction__vehicle_id=auction.vehicle_id)
+    requests = VehicleViewingRequest.objects.filter(auction__vehicle_id=auction.vehicle_id).exclude(auction__status='cancelled')
     if existing_request is not None:
         requests = requests.exclude(pk=existing_request.pk)
 

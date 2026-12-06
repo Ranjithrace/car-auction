@@ -1,7 +1,7 @@
 import { VehiclesModule } from '../features/vehicles/VehiclesModule';
 import { AuctionsModule } from '../features/auctions/AuctionsModule';
 import { PaymentsModule } from "../features/payments/PaymentsModule";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon, Button } from "../components/ui/index";
 import { BidHistoryPage, WatchlistPage } from '../features/bidding/BuyerPages';
 import { Home } from "../features/home/pages/HomePage";
@@ -10,7 +10,7 @@ import { BuyerViewings, SellerViewings } from "../features/viewings/pages/Seller
 import { AdminHome } from "../features/admin/pages/AdminDashboardPage";
 import { Profile } from "../features/profile/pages/ProfilePage";
 import { profileInitials } from "../features/profile/initials";
-import { notifySupportSessionChanged } from "../features/support/api/chatSession";
+import { notifySupportSessionChanged, sessionChange } from "../features/support/api/chatSession";
 import { EditProfile } from "../features/profile/pages/EditProfilePage";
 import { CreateSupportRequest } from "../features/support/pages/CreateSupportRequestPage";
 import { Support } from "../features/support/pages/SupportRequestsPage";
@@ -18,19 +18,75 @@ import { SupportDetails } from "../features/support/pages/SupportRequestDetailsP
 import { SupportChat } from "../features/support/components/SupportChatPanel";
 import type { Page, Account } from "../types/navigation";
 
-import {authApi,type User} from '../features/auth/api/authApi';
+import { accountChangedEvent, setAccountContext } from "../services/apiClient";
+import {authApi,type AccountSession,type User} from '../features/auth/api/authApi';
 export default function App() {
   const [user,setUser]=useState<User|null>(null);
   const [authReady,setAuthReady]=useState(false);
   const [authError,setAuthError]=useState('');
   const [signingOut, setSigningOut] = useState(false);
-  useEffect(()=>{authApi.session().then(({user})=>{setUser(user);setAccount(user?.role??'visitor');if(user?.role==='admin')setPage('admin');else if(user && new URLSearchParams(location.search).has('payment'))setPage('payments');else if(!user && new URLSearchParams(location.search).has('payment'))setPage('login');}).catch(e=>setAuthError(String(e))).finally(()=>setAuthReady(true));},[]);
-  const [account, setAccount] = useState<Account>("visitor");
+  const [context, setContext] = useState("anonymous");
+  const sessionContext = useRef<string | null>(null);
+  const sessionRevision = useRef(0);
+  const account: Account = user?.role ?? "visitor";
   const [page, setPage] = useState<Page>("home");
   const [supportRequestId, setSupportRequestId] = useState<number | null>(null);
   const [auctionLink, setAuctionLink] = useState<{ id: number; source: Page } | null>(null);
   const [toast, setToast] = useState("");
   const [mobile, setMobile] = useState(false);
+
+  useLayoutEffect(() => { setAccountContext(context); }, [context]);
+
+  function applySession(session: AccountSession) {
+    const changed = sessionContext.current !== session.context;
+    sessionContext.current = session.context;
+    setContext(session.context);
+    setUser(session.user);
+    if (!changed) return;
+    setSupportRequestId(null);
+    setAuctionLink(null);
+    setToast("");
+    setMobile(false);
+    const paymentReturn = new URLSearchParams(location.search).has("payment");
+    setPage(session.user?.role === "admin" ? "admin" :
+      paymentReturn ? session.user ? "payments" : "login" : "home");
+  }
+
+  useEffect(() => {
+    let mounted = true;
+    async function refreshSession() {
+      const revision = ++sessionRevision.current;
+      try {
+        const session = await authApi.session();
+        if (!mounted || revision !== sessionRevision.current) return;
+        applySession(session);
+        setAuthError("");
+        setAuthReady(true);
+      } catch (error) {
+        if (mounted && revision === sessionRevision.current && sessionContext.current === null) {
+          setAuthError(String(error));
+          setAuthReady(true);
+        }
+      }
+    }
+    function onStorage(event: StorageEvent) {
+      if (event.key === sessionChange) void refreshSession();
+    }
+    function onVisibility() {
+      if (!document.hidden) void refreshSession();
+    }
+    void refreshSession();
+    window.addEventListener("storage", onStorage);
+    window.addEventListener(accountChangedEvent, refreshSession);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      mounted = false;
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(accountChangedEvent, refreshSession);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+
 
   const buyer = account === "user";
   const seller = account === "user";
@@ -65,6 +121,7 @@ export default function App() {
     go("support-details");
   };
   const logout = async () => {
+    sessionRevision.current++;
     setSigningOut(true);
     notifySupportSessionChanged();
     try {
@@ -77,10 +134,8 @@ export default function App() {
     }
     notifySupportSessionChanged();
     window.history.replaceState(null,"","/");
-    setSupportRequestId(null);
-    setAuctionLink(null);
-    setUser(null);
-    setAccount("visitor");
+    sessionRevision.current++;
+    applySession({ user: null, context: "anonymous" });
     setPage("home");
     notify("You have signed out");
   };
@@ -105,7 +160,7 @@ export default function App() {
   }, [buyer, seller]);
 
 
-  const header = page !== "login" && (
+  const header = authReady && page !== "login" && (
     <header className={`site-header ${admin ? "admin-header" : ""}`}>
       <button className="brand" onClick={() => go(admin ? "admin" : "home")}>
         <span className="brand-mark">
@@ -170,15 +225,11 @@ export default function App() {
     if (page === "login")
       return (
         <Login
-          onLogin={(u) => {
+          onLogin={(session) => {
+            sessionRevision.current++;
+            applySession(session);
             notifySupportSessionChanged();
-            setSupportRequestId(null);
-            setUser(u);
-            const a = u.role;
-            setAccount(a);
-            // setPage directly because go() still sees the previous account in this event.
-            setPage(a === "admin" ? "admin" : new URLSearchParams(location.search).has("payment") ? "payments" : "home");
-            notify(`Signed in as ${a === "user" ? "Buyer & Seller" : "Administrator"}`);
+            notify(session.user?.role === "admin" ? "Signed in as Administrator" : "Signed in as Buyer & Seller");
           }}
           onBack={() => go("home")}
         />
@@ -229,7 +280,7 @@ export default function App() {
   return (
     <div className="app">
       {header}
-      {renderPage()}
+      <div key={context}>{renderPage()}</div>
       {toast && (
         <div className="toast">
           <Icon name="check" />

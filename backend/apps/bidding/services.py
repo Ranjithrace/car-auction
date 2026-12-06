@@ -5,7 +5,8 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.fields import DecimalField
 
-from apps.auctions.services import locked
+from apps.auctions.services import advance_if_due, advance_locked, locked
+from common.payment_amounts import MIN_PAYABLE_EUR
 from common.participation import ParticipationConflict
 from .models import Bid, WatchlistEntry
 
@@ -38,7 +39,6 @@ def remove_watch(user, auction_id):
         raise NotFound("Watchlist entry not found.")
 
 
-@transaction.atomic
 def place_bid(user, auction_id, raw_amount):
     if not isinstance(raw_amount, (str, int, Decimal)) or isinstance(raw_amount, bool):
         raise ValidationError("Enter a valid EUR amount.")
@@ -46,7 +46,14 @@ def place_bid(user, auction_id, raw_amount):
         max_digits=12, decimal_places=2, min_value=Decimal("0.01"),
     ).run_validation(raw_amount)
 
-    auction = locked(auction_id)
+    # Commit any already-due transition even when the following bid is rejected.
+    advance_if_due(auction_id)
+    return record_bid(user, auction_id, amount)
+
+
+@transaction.atomic
+def record_bid(user, auction_id, amount):
+    auction = advance_locked(locked(auction_id))
     if auction.status == "draft":
         raise NotFound("Auction not found.")
     now = timezone.now()
@@ -63,6 +70,7 @@ def place_bid(user, auction_id, raw_amount):
 
     highest = Bid.objects.filter(auction=auction).order_by("-amount").values_list("amount", flat=True).first()
     minimum = auction.starting_price if highest is None else highest + auction.minimum_bid_increment
+    minimum = max(minimum, MIN_PAYABLE_EUR)
     if amount < minimum:
         raise ValidationError(f"The minimum bid is EUR {minimum:.2f}.")
     return Bid.objects.create(bidder=user, auction=auction, amount=amount)

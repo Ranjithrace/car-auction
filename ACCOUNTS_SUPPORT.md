@@ -40,25 +40,9 @@ The additive migrations are `accounts/0001_initial` and `support/0001_initial`. 
 
 ## Local setup
 
-In PowerShell, from the repository root, set up and run the backend.
+Follow the [project setup](README.md#set-up-on-windows). Profile and requests run without external credentials. See [Accounts and Support QA](ACCOUNTS_SUPPORT_QA_REPORT.md) for the automated and manual evidence.
 
-```powershell
-Set-Location backend
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe manage.py migrate
-.\.venv\Scripts\python.exe manage.py runserver 8000
-```
-
-In a separate terminal, from the repository root, start the frontend.
-
-```powershell
-Set-Location frontend
-npm.cmd ci
-npm.cmd run dev
-```
-
-Use the origin shown by Vite, normally `http://localhost:5173`. The repository’s Vite configuration proxies the API to Django. Profile and request features require no additional dependencies or external credentials. The terminal checks and manual walkthrough are in [ACCOUNTS_SUPPORT_QA_REPORT.md](ACCOUNTS_SUPPORT_QA_REPORT.md).
+The signed-in workspace uses the shared account context returned by the uncached session API. An old tab receives a conflict before a request can act as a different sign-in. A session change clears account-bound forms and reloads the current account. The same cross-tab notification still closes and resets obsolete tawk.to visitors. [Integrated session verification](INTEGRATION_QA_REPORT.md)
 
 ## Configure tawk.to
 

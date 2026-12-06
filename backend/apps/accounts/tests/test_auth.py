@@ -18,3 +18,29 @@ class AuthenticationTests(TestCase):
         self.assertEqual(post('logout',{}).status_code,200)
         self.assertIsNone(client.get('/api/accounts/session/').json()['user'])
         self.assertEqual(client.get('/api/payments/billing/').status_code,403)
+
+
+    def test_account_context_guards_shared_browser_sessions(self):
+        User = get_user_model()
+        a = User.objects.create_user(username="a@example.test", email="a@example.test")
+        b = User.objects.create_user(username="b@example.test", email="b@example.test")
+        self.client.force_login(a)
+        old = self.client.get('/api/accounts/session/').json()['context']
+        self.client.logout()
+        self.client.force_login(b)
+        updated = self.client.get('/api/accounts/session/').json()['context']
+        self.assertNotEqual(old, updated)
+        stale = {'HTTP_X_ACCOUNT_CONTEXT': old}
+        profile = {'name': 'Changed', 'email': 'new@example.test', 'phone': ''}
+        response = self.client.put('/api/accounts/profile/', profile, content_type='application/json', **stale)
+        self.assertEqual((response.status_code, response.json()['code']), (409, 'account_changed'))
+        self.assertEqual(self.client.get('/api/accounts/profile/', **stale).status_code, 409)
+        self.assertEqual(self.client.post('/api/support/requests/', {'subject': 'Old tab', 'description': 'Old'},
+                                         content_type='application/json', **stale).status_code, 409)
+        self.assertEqual(self.client.post('/api/accounts/logout/', **stale).status_code, 409)
+        b.refresh_from_db()
+        self.assertEqual(b.email, 'b@example.test')
+        self.assertEqual(self.client.get('/api/accounts/profile/', HTTP_X_ACCOUNT_CONTEXT=updated).status_code, 200)
+        self.client.logout()
+        self.client.force_login(b)
+        self.assertEqual(self.client.get('/api/accounts/profile/', HTTP_X_ACCOUNT_CONTEXT=updated).status_code, 409)

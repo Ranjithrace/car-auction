@@ -15,11 +15,20 @@ export function formatApiError(value: unknown, fields: string[] = []): string {
   return label ? `${label.charAt(0).toUpperCase()}${label.slice(1)}: ${String(value)}` : String(value);
 }
 
+export const accountChangedEvent = "car-auction:account-changed";
+let accountContext = "anonymous";
+const bootstrap = new Set(["accounts/session/", "accounts/login/", "accounts/signup/"]);
+
+export function setAccountContext(context: string) {
+  accountContext = context;
+}
+
 export async function apiRequest<T>(
   path: string,
   method = "GET",
   body?: unknown,
 ): Promise<T> {
+  const expectedContext = bootstrap.has(path) ? null : accountContext;
   const csrf =
     document.cookie
       .split("; ")
@@ -30,6 +39,7 @@ export async function apiRequest<T>(
     credentials: "same-origin",
     headers: {
       ...(body instanceof FormData ? {} : {"Content-Type": "application/json"}),
+      ...(expectedContext !== null ? { "X-Account-Context": expectedContext } : {}),
       "X-CSRFToken": decodeURIComponent(csrf),
     },
     body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
@@ -38,7 +48,15 @@ export async function apiRequest<T>(
     const error = await response
       .json()
       .catch(() => ({ detail: `HTTP ${response.status}` }));
+    if (response.status === 409 && error?.code === "account_changed") {
+      window.dispatchEvent(new Event(accountChangedEvent));
+      throw new Error(error.detail);
+    }
     throw new Error(formatApiError(error) || `HTTP ${response.status}`);
   }
-  return response.status === 204 ? (undefined as T) : response.json();
+  const data = response.status === 204 ? (undefined as T) : await response.json() as T;
+  if (expectedContext !== null && expectedContext !== accountContext) {
+    throw new Error("Your sign-in changed. Reopen this page before trying again.");
+  }
+  return data;
 }

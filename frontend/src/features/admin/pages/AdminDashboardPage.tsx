@@ -1,19 +1,33 @@
-import { useState, type ReactNode } from "react";
-import { Icon, PageTitle } from "../../../components/ui/index";
+import { useApiData } from "../../../services/useApiData";
+import { auctionApi } from "../../auctions/api/auctionsApi";
+import { vehiclesApi } from "../../vehicles/api/vehiclesApi";
+import { Button, Icon, PageTitle } from "../../../components/ui/index";
 import type { Page } from "../../../types/navigation";
 
+async function loadReviewCounts() {
+  const [cancellations, vehicles] = await Promise.all([auctionApi.requests(), vehiclesApi.list("admin")]);
+  return {
+    cancellations: cancellations.requests.filter((request) => request.status === "pending").length,
+    vehicles: vehicles.vehicles.length,
+  };
+}
+
 export function AdminHome({ go }: { go: (p: Page) => void }) {
+  const { data, error, retry } = useApiData(loadReviewCounts);
+  const total = data === undefined ? undefined : data.cancellations + data.vehicles;
   return (
     <main className="container admin-main">
       <PageTitle
         eyebrow="Administration"
         title="Review centre"
-        copy="Process the platform items assigned to administrators."
+        copy="Review auction cancellations and vehicle submissions."
+        actions={<Button variant="secondary" onClick={retry}>Refresh counts</Button>}
       />
       <div className="admin-hero">
         <div>
-          <span className="eyebrow light">ACTION REQUIRED</span>
-          <h2>3 items are awaiting review</h2>
+          {error ? <p role="alert">Review counts could not be loaded. {error}</p> :
+            total === undefined ? <p role="status">Loading review counts…</p> :
+              <h2>{total === 1 ? "1 item is" : total + " items are"} awaiting review</h2>}
           <p>
             Review cancellation requests and verify vehicle details. No other platform controls are
             available to this role.
@@ -31,7 +45,7 @@ export function AdminHome({ go }: { go: (p: Page) => void }) {
             <h2>Cancellation requests</h2>
             <p>Review seller-submitted auction cancellation requests.</p>
             <strong>
-              1 pending <Icon name="arrow" />
+              {data ? data.cancellations + " pending" : "Open requests"} <Icon name="arrow" />
             </strong>
           </div>
         </button>
@@ -44,7 +58,7 @@ export function AdminHome({ go }: { go: (p: Page) => void }) {
             <h2>Vehicle verification</h2>
             <p>Import and verify vehicle details using VIN information.</p>
             <strong>
-              2 pending <Icon name="arrow" />
+              {data ? data.vehicles + " pending" : "Open verification queue"} <Icon name="arrow" />
             </strong>
           </div>
         </button>

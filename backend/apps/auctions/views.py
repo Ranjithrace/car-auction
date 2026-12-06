@@ -9,6 +9,7 @@ from apps.vehicles.models import Vehicle
 from .models import Auction, AuctionCancellationRequest
 from . import services
 from .integrations import accepted_bids
+from common.payment_amounts import MIN_PAYABLE_EUR
 
 
 def endpoint(methods, auth=False, admin=False):
@@ -62,12 +63,15 @@ def request_data(r):
 def auction_data(a, user):
     bids = accepted_bids(a) if a.status != 'draft' else []
     mine = user.is_authenticated and a.vehicle.owner_id == user.pk
+    won_unpaid = user.is_authenticated and a.winner_id == user.pk and a.status == 'completed' and not a.paid
+    amount_payable = a.final_price is not None and a.final_price >= MIN_PAYABLE_EUR
     data = dict(id=a.pk, title=a.title, vehicle_id=a.vehicle_id, owner_id=a.vehicle.owner_id,
                 status=a.status, starting_price=a.starting_price, minimum_bid_increment=a.minimum_bid_increment,
                 start_at=a.start_at, end_at=a.end_at, published_at=a.published_at, final_price=a.final_price,
                 current_bid=bids[0]['amount'] if bids else None, accepted_bid_count=len(bids),
                 winner_id=a.winner_id, paid=a.paid, mine=mine,
-                payable=user.is_authenticated and a.winner_id == user.pk and a.status == 'completed' and not a.paid,
+                payable=won_unpaid and amount_payable,
+                below_payment_minimum=won_unpaid and not amount_payable,
                 vehicle_verification=a.vehicle.verification_status)
     from apps.vehicles.views import vehicle_data
     from apps.vehicles.services import visible as visible_vehicles

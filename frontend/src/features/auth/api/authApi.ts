@@ -5,11 +5,12 @@ export type User = {
   name: string;
   role: "user" | "admin";
 };
+export type AccountSession = { user: User | null; context: string };
 export const authApi = {
-  session: () => apiRequest<{ user: User | null }>("accounts/session/"),
+  session: () => apiRequest<AccountSession>("accounts/session/"),
   signup: (name: string, email: string, password: string) =>
     apiRequest("accounts/signup/", "POST", { name, email, password }),
   login: (email: string, password: string) =>
-    apiRequest<{ user: User }>("accounts/login/", "POST", { email, password }),
+    apiRequest<AccountSession & { user: User }>("accounts/login/", "POST", { email, password }),
   logout: () => apiRequest("accounts/logout/", "POST"),
 };

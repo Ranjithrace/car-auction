@@ -6,6 +6,7 @@ export type Viewing = {
   title: string;
   buyer_name?: string;
   status: "pending" | "accepted" | "rejected";
+  auction_cancelled: boolean;
   requested_viewing_at: string;
   created_at: string;
   responded_at: string | null;

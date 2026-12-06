@@ -9,6 +9,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie, csrf_protect
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
+from .session_context import account_context
 from .services import get_profile, profile_data, update_profile
 
 User = get_user_model()
@@ -25,10 +26,11 @@ def read_json(request, *, parse_float=None):
     except (ValueError, UnicodeError):
         return {}
 
+@never_cache
 @require_GET
 @ensure_csrf_cookie
 def session(request):
-    return JsonResponse(account_data(request.user))
+    return JsonResponse({**account_data(request.user), 'context': account_context(request)})
 
 @require_POST
 @csrf_protect
@@ -53,6 +55,7 @@ def signup(request):
         return JsonResponse({'detail': 'An account with this email already exists.'}, status=400)
     return JsonResponse({'detail': 'Account created. Sign in now.'}, status=201)
 
+@never_cache
 @require_POST
 @csrf_protect
 def signin(request):
@@ -61,7 +64,7 @@ def signin(request):
     if user is None:
         return JsonResponse({'detail': 'Invalid email or password.'}, status=401)
     login(request, user)
-    return JsonResponse(account_data(user))
+    return JsonResponse({**account_data(user), 'context': account_context(request)})
 
 @require_POST
 @csrf_protect

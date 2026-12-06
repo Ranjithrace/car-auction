@@ -103,3 +103,16 @@ class AuctionTests(TestCase):
         from django.test import override_settings
         with override_settings(DEBUG=True):call_command('seed_payments',self.other.username)
         self.assertEqual(services.get_unpaid_won_auctions(self.other).count(),3)
+
+
+    def test_stripe_minimum_applies_to_starting_price_and_legacy_publication(self):
+        with self.assertRaisesMessage(ValidationError, 'EUR 0.50'):
+            services.save_draft(self.seller, {**self.values, 'starting_price': '0.49'})
+        draft = services.save_draft(self.seller, {
+            **self.values, 'starting_price': '0.50', 'minimum_bid_increment': '0.01',
+        })
+        Auction.objects.filter(pk=draft.pk).update(starting_price='0.49')
+        with self.assertRaisesMessage(ValidationError, 'EUR 0.50'):
+            services.publish(self.seller, draft.pk)
+        Auction.objects.filter(pk=draft.pk).update(starting_price='0.50')
+        self.assertEqual(services.publish(self.seller, draft.pk).status, 'active')

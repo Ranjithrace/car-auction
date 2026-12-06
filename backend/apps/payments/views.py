@@ -1,7 +1,9 @@
 import json
+from functools import wraps
 import stripe
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.db import OperationalError
 from django.http import HttpResponse, JsonResponse, Http404
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
@@ -53,6 +55,22 @@ def error(message, status=400):
     return JsonResponse({'detail': message}, status=status)
 
 
+def buyer_required(view):
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return error('Login required.', 403)
+        if request.user.is_staff:
+            return error('A regular buyer account is required.', 403)
+        try:
+            return view(request, *args, **kwargs)
+        except OperationalError as exc:
+            if 'locked' not in str(exc).lower():
+                raise
+            return error('Another update is in progress. Please retry.', 409)
+    return wrapped
+
+
 def read_json(request):
     try:
         data = json.loads(request.body)
@@ -84,9 +102,8 @@ def validate_billing(data, partial=False):
 
 # GET lists the buyer's billing information; POST adds a new record.
 @require_http_methods(['GET', 'POST'])
+@buyer_required
 def billing(request):
-    if not request.user.is_authenticated:
-        return error('Login required.', 403)
     if request.method == 'GET':
         records = BillingInformation.objects.filter(user=request.user, is_active=True).order_by('id')
         return JsonResponse([billing_data(record) for record in records], safe=False)
@@ -101,9 +118,8 @@ def billing(request):
 
 # GET, PUT, PATCH and DELETE operate on one owned, active billing record.
 @require_http_methods(['GET', 'PUT', 'PATCH', 'DELETE'])
+@buyer_required
 def billing_details(request, pk):
-    if not request.user.is_authenticated:
-        return error('Login required.', 403)
     record = BillingInformation.objects.filter(pk=pk, user=request.user, is_active=True).first()
     if record is None:
         return error('Billing information not found.', 404)
@@ -127,17 +143,15 @@ def billing_details(request, pk):
 
 
 @require_GET
+@buyer_required
 def history(request):
-    if not request.user.is_authenticated:
-        return error('Login required.', 403)
     records = Payment.objects.filter(user=request.user).order_by('-created_at')
     return JsonResponse([payment_data(record) for record in records], safe=False)
 
 
 @require_GET
+@buyer_required
 def payment_details(request, pk):
-    if not request.user.is_authenticated:
-        return error('Login required.', 403)
     payment = Payment.objects.filter(pk=pk, user=request.user).first()
     if payment is None:
         return error('Payment not found.', 404)
@@ -145,18 +159,16 @@ def payment_details(request, pk):
 
 
 @require_GET
+@buyer_required
 def auctions(request):
-    if not request.user.is_authenticated:
-        return error('Login required.', 403)
     records = auction_adapter.available(request.user)
     data = [{'id': a.id, 'title': a.title, 'amount': str(a.amount)} for a in records]
     return JsonResponse(data, safe=False)
 
 
 @require_POST
+@buyer_required
 def checkout(request):
-    if not request.user.is_authenticated:
-        return error('Login required.', 403)
     try:
         data = read_json(request)
         auction_id = data.get('auction_id')
@@ -171,14 +183,13 @@ def checkout(request):
     except Http404:
         return error('Payment not allowed for this auction.', 404)
     except stripe.StripeError:
-        return error('Stripe unavailable or checkout could not be opened. Retry the same attempt.')
+        return error('Checkout could not be opened. Retry with the same billing details or cancel the attempt from Payment history.')
     return JsonResponse({'url': url})
 
 
 @require_POST
+@buyer_required
 def refresh(request, pk):
-    if not request.user.is_authenticated:
-        return error('Login required.', 403)
     payment = Payment.objects.filter(pk=pk, user=request.user).first()
     if payment is None:
         return error('Payment not found.', 404)
@@ -188,14 +199,13 @@ def refresh(request, pk):
     except ValidationError as exc:
         return error(' '.join(exc.messages))
     except stripe.StripeError:
-        return error('Payment verification unavailable. Try again later.')
+        return error('Stripe could not confirm the payment status. Retry before starting another checkout.')
     return JsonResponse(payment_data(payment))
 
 
 @require_GET
+@buyer_required
 def receipt(request, pk):
-    if not request.user.is_authenticated:
-        return error('Login required.', 403)
     record = Receipt.objects.filter(payment_id=pk, payment__user=request.user,
                                     payment__status='successful').first()
     if record is None:
