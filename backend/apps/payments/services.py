@@ -1,8 +1,11 @@
+from datetime import timedelta
+
 import stripe
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
+from apps.auctions.services import advance_if_due, locked
 from . import auction_adapter
 from .models import Payment, Receipt, BillingInformation
 
@@ -17,12 +20,18 @@ def configure():
 def checkout(user, auction_id, billing_id):
     configure()
     payment = prepare_payment(user, auction_id, billing_id)
-    session = open_stripe_session(payment)
+    session = stripe_session(payment)
+    if session.status in ('complete', 'expired'):
+        reconcile(session)
+    payment.refresh_from_db(fields=['status'])
+    if payment.status != 'pending' or not session.url or session.status in ('complete', 'expired'):
+        raise ValidationError('Checkout is closed. Refresh payment history before retrying.')
     return session.url
 
 
 def prepare_payment(user, auction_id, billing_id):
-    # Keep the local payment checks and creation together in a transaction.
+    advance_if_due(auction_id)
+    # The auction lock serializes eligibility and creation. No Stripe call holds it.
     with transaction.atomic():
         auction = auction_adapter.payable(user, auction_id)
         billing = BillingInformation.objects.filter(
@@ -30,8 +39,6 @@ def prepare_payment(user, auction_id, billing_id):
         ).first()
         if billing is None:
             raise ValidationError('Select your active billing information.')
-        if auction.amount <= 0:
-            raise ValidationError('Invalid auction amount.')
         if Payment.objects.filter(auction_id=auction_id, status='successful').exists():
             raise ValidationError('Auction already paid.')
 
@@ -63,17 +70,33 @@ def prepare_payment(user, auction_id, billing_id):
         return payment
 
 
-def open_stripe_session(payment):
-    # If Stripe already has this checkout, resume it rather than creating another.
+def stripe_session(payment):
     if payment.session_id:
-        session = stripe.checkout.Session.retrieve(payment.session_id)
-        reconcile(session)
-        if session.status != 'open':
-            raise ValidationError('Checkout is closed. Refresh payment history before retrying.')
-        return session
+        return stripe.checkout.Session.retrieve(payment.session_id)
 
-    # Stripe expects cents, not euros. The price comes from the database.
-    session = stripe.checkout.Session.create(
+    # Stripe can forget idempotency keys after 24 hours. An unknown older
+    # payment needs reconciliation before it can safely be replaced.
+    if timezone.now() >= payment.created_at + timedelta(hours=24):
+        raise ValidationError(
+            'This checkout needs reconciliation in Stripe before it can be retried or cancelled.'
+        )
+    try:
+        session = create_stripe_session(payment)
+    except stripe.InvalidRequestError as exc:
+        # These validation errors reject session creation before a charge is possible.
+        # Other errors may be ambiguous: retain the pending attempt and its key.
+        if exc.code in {'amount_too_small', 'amount_too_large', 'parameter_invalid_integer'}:
+            Payment.objects.filter(pk=payment.pk, status='pending', session_id__isnull=True).update(
+                status='failed', completed_at=timezone.now(), failure_reason='Stripe rejected the checkout amount.',
+            )
+            raise ValidationError('Stripe rejected the checkout amount.') from exc
+        raise
+    Payment.objects.filter(pk=payment.pk, status='pending', session_id__isnull=True).update(session_id=session.id)
+    return session
+
+
+def create_stripe_session(payment):
+    return stripe.checkout.Session.create(
         mode='payment',
         payment_method_types=['card'],
         line_items=[{
@@ -93,8 +116,6 @@ def open_stripe_session(payment):
         # Retrying the same attempt should not create another Stripe session.
         idempotency_key=f'car-auction-payment-{payment.attempt_key}',
     )
-    Payment.objects.filter(pk=payment.pk, session_id__isnull=True).update(session_id=session.id)
-    return session
 
 
 def reconcile(session, event_type=''):
@@ -108,8 +129,12 @@ def reconcile(session, event_type=''):
     if int(payment_id) > 2**63 - 1:
         return
 
-    # Webhook and browser verification may happen at the same time.
+    # Keep the same auction-first lock order as checkout, including on SQLite.
+    auction_id = Payment.objects.filter(pk=payment_id).values_list('auction_id', flat=True).first()
+    if auction_id is None:
+        return
     with transaction.atomic():
+        locked(auction_id)
         payment = Payment.objects.select_for_update().filter(pk=payment_id).first()
         if payment is None:
             return
@@ -156,12 +181,19 @@ def complete_payment(payment, session):
 
 
 def refresh(payment, cancel=False):
-    # Ask Stripe for the result instead of trusting the browser redirect.
-    if payment.status == 'pending' and payment.session_id:
+    if payment.status == 'pending' and (payment.session_id or cancel):
         configure()
-        session = stripe.checkout.Session.retrieve(payment.session_id)
+        # A timeout may have created a remote session without returning its ID.
+        # Replay the original attempt, and confirm expiry before freeing checkout.
+        session = stripe_session(payment)
         if cancel and session.status == 'open':
-            session = stripe.checkout.Session.expire(payment.session_id)
+            try:
+                session = stripe.checkout.Session.expire(session.id)
+            except stripe.InvalidRequestError:
+                # The customer may have completed checkout concurrently.
+                session = stripe.checkout.Session.retrieve(session.id)
+                if session.status == 'open':
+                    raise
         reconcile(session)
     payment.refresh_from_db()
     return payment

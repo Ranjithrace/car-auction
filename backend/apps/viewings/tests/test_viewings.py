@@ -238,3 +238,18 @@ class ViewingTests(TestCase):
         self.assertEqual(csrf_client.post(f"/api/viewings/auctions/{self.auction.pk}/").status_code, 403)
         csrf_client.force_login(self.seller)
         self.assertEqual(csrf_client.post("/api/viewings/1/respond/").status_code, 403)
+
+
+    def test_cancelled_auction_preserves_viewing_history_without_reserving_relisting(self):
+        viewing_id = self.create().json()["id"]
+        self.client.force_login(self.seller)
+        self.assertEqual(self.respond(viewing_id, "accept").status_code, 200)
+        self.assertEqual(self.client.post(f"/api/auctions/{self.auction.pk}/cancel/", {"reason": "Audit cancellation"},
+                                          content_type="application/json").json()["status"], "approved")
+
+        self.client.force_login(self.other)
+        self.assertEqual(self.create(auction=self.second_auction).status_code, 201)
+        self.client.force_login(self.buyer)
+        [history] = self.client.get("/api/viewings/mine/").json()["requests"]
+        self.assertEqual((history["status"], history["auction_cancelled"]), ("accepted", True))
+        self.assertEqual(self.create(auction=self.second_auction).status_code, 201)

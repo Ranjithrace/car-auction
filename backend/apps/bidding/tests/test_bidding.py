@@ -128,8 +128,9 @@ class BiddingTests(TestCase):
         self.client.force_login(self.seller)
         self.assertEqual(self.place("100").status_code, 400)
         self.client.force_login(self.buyer)
+        future = timezone.now() + timedelta(minutes=5)
         for status, expected in [("draft", 404), ("scheduled", 400), ("completed", 400), ("cancelled", 400)]:
-            Auction.objects.filter(pk=self.auction.pk).update(status=status)
+            Auction.objects.filter(pk=self.auction.pk).update(status=status, start_at=future)
             self.assertEqual(self.place("100").status_code, expected)
         now = timezone.now()
         Auction.objects.filter(pk=self.auction.pk).update(status="active", start_at=now + timedelta(minutes=5))
@@ -203,3 +204,23 @@ class BiddingTests(TestCase):
         csrf_client.force_login(self.buyer)
         self.assertEqual(csrf_client.post(self.watch_url).status_code, 403)
         self.assertEqual(csrf_client.post(self.bid_url, {"amount": "100"}, content_type="application/json").status_code, 403)
+
+
+    def test_bidding_starts_and_payment_eligibility_refreshes_without_worker(self):
+        Auction.objects.filter(pk=self.auction.pk).update(status="scheduled", start_at=timezone.now() - timedelta(seconds=1))
+        self.assertEqual(self.place("100").status_code, 201)
+        self.auction.refresh_from_db()
+        self.assertEqual(self.auction.status, "active")
+        Auction.objects.filter(pk=self.auction.pk).update(end_at=timezone.now() - timedelta(seconds=1))
+        [payable] = self.client.get("/api/payments/auctions/").json()
+        self.assertEqual(payable["amount"], "100.00")
+        self.auction.refresh_from_db()
+        self.assertEqual(self.auction.status, "completed")
+        self.assertEqual(self.place("105").status_code, 400)
+
+    def test_legacy_low_starting_price_cannot_produce_a_new_subminimum_bid(self):
+        Auction.objects.filter(pk=self.auction.pk).update(starting_price="0.01", minimum_bid_increment="0.01")
+        result = self.place("0.49")
+        self.assertEqual(result.status_code, 400)
+        self.assertIn("0.50", result.json()["detail"])
+        self.assertEqual(self.place("0.50").status_code, 201)

@@ -10,7 +10,8 @@ function ViewingStatus({ viewing }: { viewing: Viewing }) {
   return <>
     <Status>{label(viewing.status)}</Status>
     <h2>{viewing.title}</h2>
-    <p>{viewing.status === "accepted" ? "Confirmed viewing" : "Requested viewing"}: {date(viewing.requested_viewing_at)} · One hour</p>
+    <p>{viewing.auction_cancelled ? "Original viewing time" : viewing.status === "accepted" ? "Confirmed viewing" : "Requested viewing"}: {date(viewing.requested_viewing_at)} · One hour</p>
+    {viewing.auction_cancelled && <p role="status">Auction cancelled. This viewing is no longer scheduled.</p>}
     {viewing.responded_at && <p>Response recorded {date(viewing.responded_at)}</p>}
     {viewing.rejection_reason && <p>Rejection reason: {viewing.rejection_reason}</p>}
     {viewing.suggested_viewing_at && <p>Suggested time: {date(viewing.suggested_viewing_at)}. A suggestion leaves the slot unreserved.</p>}
@@ -20,7 +21,7 @@ function ViewingStatus({ viewing }: { viewing: Viewing }) {
 export function SellerViewings({ back, notify }: { back: () => void; notify: (message: string) => void }) {
   const { data, error, retry, setData } = useApiData(viewingsApi.incoming);
   const [responding, setResponding] = useState<number | null>(null);
-  const waiting = data?.requests.filter(viewing => viewing.status === "pending").length;
+  const waiting = data?.requests.filter(viewing => viewing.status === "pending" && !viewing.auction_cancelled).length;
 
   return <main className="container auction-workspace">
     <PageTitle title="Vehicle viewing requests" back={back}

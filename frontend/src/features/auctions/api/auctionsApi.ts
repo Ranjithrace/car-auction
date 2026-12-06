@@ -1,7 +1,7 @@
 import type {Vehicle} from '../../vehicles/api/vehiclesApi';
 import { apiRequest } from '../../../services/apiClient';
 export type Cancellation = { id:number; auction_id:number; title:string; requester:string; status:string; reason:string; decision_reason:string; requested_at:string; resolved_at:string|null; reviewer_id:number|null };
-export type Auction = { vehicle:Vehicle|null; id:number; title:string; vehicle_id:number; owner_id:number; status:string; starting_price:string|null; minimum_bid_increment:string; start_at:string|null; end_at:string|null; published_at:string|null; final_price:string|null; current_bid:string|null; accepted_bid_count:number; winner_id:number|null; paid:boolean; mine:boolean; payable:boolean; vehicle_verification:string; cancellation_requests:Cancellation[] };
+export type Auction = { vehicle:Vehicle|null; id:number; title:string; vehicle_id:number; owner_id:number; status:string; starting_price:string|null; minimum_bid_increment:string; start_at:string|null; end_at:string|null; published_at:string|null; final_price:string|null; current_bid:string|null; accepted_bid_count:number; winner_id:number|null; paid:boolean; mine:boolean; payable:boolean; below_payment_minimum:boolean; vehicle_verification:string; cancellation_requests:Cancellation[] };
 export type VehicleOption = { id:number; title:string; verification_status:string };
 export type Draft = {vehicle_id:string; starting_price:string; minimum_bid_increment:string; start_at:string; end_at:string};
 export const auctionApi = {

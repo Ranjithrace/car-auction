@@ -8,10 +8,13 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from .models import Auction, AuctionCancellationRequest
 from .integrations import accepted_bids, validate_vehicle
 from apps.vehicles.models import Vehicle
+from common.payment_amounts import MIN_PAYABLE_EUR, MIN_PAYABLE_MESSAGE
 
 
 def get_unpaid_won_auctions(user):
-    return Auction.objects.select_related('vehicle').filter(winner=user, status='completed', paid=False)
+    return Auction.objects.select_related('vehicle').filter(
+        winner=user, status='completed', paid=False, final_price__gte=MIN_PAYABLE_EUR,
+    )
 
 
 def get_payable_auction(user, auction_id):
@@ -74,7 +77,10 @@ def draft_values(user, data):
     end = moment(data.get('end_at'), 'End')
     if end <= start or end <= timezone.now():
         raise ValidationError('End must be after start and in the future.')
-    return dict(vehicle=vehicle, starting_price=money(data.get('starting_price'), 'Starting price'),
+    starting_price = money(data.get('starting_price'), 'Starting price')
+    if starting_price < MIN_PAYABLE_EUR:
+        raise ValidationError(MIN_PAYABLE_MESSAGE)
+    return dict(vehicle=vehicle, starting_price=starting_price,
                 minimum_bid_increment=money(data.get('minimum_bid_increment'), 'Minimum increment'), start_at=start, end_at=end)
 
 
@@ -111,6 +117,8 @@ def publish(user, pk):
         raise ValidationError('Only drafts can be published.')
     if not auction.starting_price or not auction.start_at or not auction.end_at or auction.end_at <= timezone.now() or auction.end_at <= auction.start_at:
         raise ValidationError('Complete the price and valid start/end dates before publishing.')
+    if auction.starting_price < MIN_PAYABLE_EUR:
+        raise ValidationError(MIN_PAYABLE_MESSAGE)
     # Serialize publication for the same vehicle, including across two drafts.
     Vehicle.objects.filter(pk=auction.vehicle_id).update(year=F('year'))
     if Auction.objects.filter(vehicle=auction.vehicle, status__in=['scheduled','active']).exclude(pk=pk).exists():
@@ -143,9 +151,20 @@ def advance(pk):
     return advance_locked(locked(pk))
 
 
+def due_auctions(now):
+    return Auction.objects.filter(
+        Q(status='scheduled', start_at__lte=now) |
+        Q(status__in=['scheduled', 'active'], end_at__lte=now)
+    )
+
+
+def advance_if_due(pk):
+    if due_auctions(timezone.now()).filter(pk=pk).exists():
+        advance(pk)
+
+
 def sync_due():
-    now = timezone.now()
-    ids = list(Auction.objects.filter(Q(status='scheduled', start_at__lte=now) | Q(status__in=['scheduled','active'], end_at__lte=now)).values_list('pk', flat=True))
+    ids = list(due_auctions(timezone.now()).values_list('pk', flat=True))
     for pk in ids:
         advance(pk)
 

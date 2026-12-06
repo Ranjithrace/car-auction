@@ -1,8 +1,13 @@
+from datetime import timedelta
 from decimal import Decimal
+from types import SimpleNamespace
+
+import stripe
 from unittest.mock import patch
 from django.test import override_settings
 from django.contrib.auth import get_user_model
 from django.test import TestCase, Client
+from django.utils import timezone
 from apps.payments.models import BillingInformation, Payment, Receipt
 from apps.auctions.models import Auction
 from apps.vehicles.models import Vehicle
@@ -90,3 +95,99 @@ class PaymentsTests(TestCase):
         payment.refresh_from_db()
         self.assertEqual(payment.status, 'failed')
         self.assertFalse(Receipt.objects.exists())
+
+    def start_checkout(self, billing=None):
+        return self.client.post('/api/payments/checkout/', {
+            'auction_id': self.auction.pk, 'billing_id': (billing or self.billing).pk,
+        }, content_type='application/json')
+
+    def test_cancel_unknown_checkout_recovers_same_attempt_before_allowing_new_billing(self):
+        alternate = BillingInformation.objects.create(user=self.user, **{**self.data, 'city': 'Vilnius'})
+        with patch.object(stripe.checkout.Session, 'create', side_effect=stripe.APIConnectionError('Connection interrupted')) as create:
+            self.assertEqual(self.start_checkout().status_code, 400)
+            original = create.call_args.kwargs
+        pending = Payment.objects.get()
+        self.assertIsNone(pending.session_id)
+        self.assertEqual(self.start_checkout(alternate).status_code, 400)
+        self.billing.city = 'Kaunas'
+        self.billing.save(update_fields=['city'])
+        self.assertEqual(self.start_checkout().status_code, 400)
+
+        recovered = SimpleNamespace(id='cs_recovered', status='open', url='https://checkout.stripe.com/test-recovered')
+        expired = dict(id=recovered.id, currency='eur', amount_total=12500, status='expired',
+                       metadata=original['metadata'], payment_status='unpaid')
+        refresh = f'/api/payments/history/{pending.pk}/refresh/'
+        with patch.object(stripe.checkout.Session, 'create', return_value=recovered) as create, \
+                patch.object(stripe.checkout.Session, 'expire', return_value=expired) as expire:
+            self.assertEqual(self.client.post(refresh, {'cancel': True}, content_type='application/json').json()['status'], 'cancelled')
+            self.assertEqual(create.call_args.kwargs, original)
+            expire.assert_called_once_with(recovered.id)
+        second = SimpleNamespace(id='cs_new', status='open', url='https://checkout.stripe.com/test-new')
+        with patch.object(stripe.checkout.Session, 'create', return_value=second) as create:
+            self.assertEqual(self.start_checkout().status_code, 200)
+            self.assertNotEqual(create.call_args.kwargs['idempotency_key'], original['idempotency_key'])
+        self.assertEqual(Payment.objects.get(status='pending').billing_snapshot['city'], 'Kaunas')
+
+    def test_direct_checkout_finalizes_expired_auction_without_worker(self):
+        from apps.bidding.models import Bid
+
+        now = timezone.now()
+        Auction.objects.filter(pk=self.auction.pk).update(
+            status='active', winner=None, final_price=None,
+            start_at=now - timedelta(hours=2), end_at=now - timedelta(hours=1),
+        )
+        Bid.objects.create(auction=self.auction, bidder=self.user, amount=Decimal('125.00'))
+        session = SimpleNamespace(id='cs_worker_stopped', status='open', url='https://checkout.stripe.com/test-worker')
+        with patch.object(stripe.checkout.Session, 'create', return_value=session) as create:
+            self.assertEqual(self.start_checkout().status_code, 200)
+            self.assertEqual(create.call_args.kwargs['line_items'][0]['price_data']['unit_amount'], 12500)
+        self.auction.refresh_from_db()
+        self.assertEqual((self.auction.status, self.auction.winner_id), ('completed', self.user.pk))
+
+    def test_unknown_checkout_stays_pending_if_provider_unavailable_or_key_too_old(self):
+        with patch.object(stripe.checkout.Session, 'create', side_effect=stripe.APIConnectionError('Connection interrupted')) as create:
+            self.assertEqual(self.start_checkout().status_code, 400)
+            pending = Payment.objects.get()
+            refresh = f'/api/payments/history/{pending.pk}/refresh/'
+            self.assertEqual(self.client.post(refresh, {'cancel': True}, content_type='application/json').status_code, 400)
+            self.assertEqual(create.call_count, 2)
+            self.assertEqual(create.call_args_list[0].kwargs, create.call_args_list[1].kwargs)
+            Payment.objects.filter(pk=pending.pk).update(created_at=timezone.now() - timedelta(hours=25))
+            self.assertEqual(self.client.post(refresh, {'cancel': True}, content_type='application/json').status_code, 400)
+            self.assertEqual(create.call_count, 2)
+        pending.refresh_from_db()
+        self.assertEqual(pending.status, 'pending')
+
+    def test_recovered_paid_checkout_cannot_be_cancelled_or_replaced(self):
+        with patch.object(stripe.checkout.Session, 'create', side_effect=stripe.APIConnectionError('Connection interrupted')) as create:
+            self.assertEqual(self.start_checkout().status_code, 400)
+            metadata = create.call_args.kwargs['metadata']
+        pending = Payment.objects.get()
+        paid = dict(id='cs_paid', currency='eur', amount_total=12500, status='complete', metadata=metadata,
+                    payment_status='paid')
+        provider_session = stripe.checkout.Session.construct_from(paid, None)
+        with patch.object(stripe.checkout.Session, 'create', return_value=provider_session), \
+                patch.object(stripe.checkout.Session, 'expire') as expire:
+            response = self.client.post(f'/api/payments/history/{pending.pk}/refresh/', {'cancel': True},
+                                        content_type='application/json')
+            self.assertEqual(response.json()['status'], 'successful')
+            expire.assert_not_called()
+        self.assertEqual(self.start_checkout().status_code, 404)
+        self.assertTrue(Receipt.objects.filter(payment=pending).exists())
+
+    def test_staff_is_denied_on_all_buyer_payment_routes(self):
+        self.user.is_staff = True
+        self.user.save(update_fields=['is_staff'])
+        for path in ('billing/', f'billing/{self.billing.pk}/', 'history/', 'history/1/',
+                     'history/1/receipt/', 'auctions/'):
+            self.assertEqual(self.client.get('/api/payments/' + path).status_code, 403)
+        self.assertEqual(self.start_checkout().status_code, 403)
+        self.assertEqual(self.client.post('/api/payments/history/1/refresh/', {}, content_type='application/json').status_code, 403)
+
+    def test_legacy_subminimum_result_is_not_payable(self):
+        Auction.objects.filter(pk=self.auction.pk).update(final_price=Decimal('0.49'))
+        self.assertEqual(self.client.get('/api/payments/auctions/').json(), [])
+        self.assertTrue(self.client.get(f'/api/auctions/{self.auction.pk}/').json()['below_payment_minimum'])
+        with patch.object(stripe.checkout.Session, 'create') as create:
+            self.assertEqual(self.start_checkout().status_code, 404)
+            create.assert_not_called()

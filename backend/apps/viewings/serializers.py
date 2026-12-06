@@ -4,6 +4,7 @@ def viewing_data(viewing, *, incoming=False):
         "auction_id": viewing.auction_id,
         "title": viewing.auction.title,
         "status": viewing.status,
+        "auction_cancelled": viewing.auction.status == "cancelled",
         "requested_viewing_at": viewing.requested_viewing_at,
         "created_at": viewing.created_at,
         "responded_at": viewing.responded_at,

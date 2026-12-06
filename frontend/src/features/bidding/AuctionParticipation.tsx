@@ -3,6 +3,7 @@ import { Button, Field } from "../../components/ui";
 import { useApiData } from "../../services/useApiData";
 import type { Auction } from "../auctions/api/auctionsApi";
 import { date, money } from "../auctions/auctionDisplay";
+import { minimumPayableEur } from "../auctions/auctionConstraints";
 import { viewingsApi } from "../viewings/api/viewingsApi";
 import { biddingApi } from "./api/biddingApi";
 import { ReadState, useParticipationAction } from "./participationUi";
@@ -67,10 +68,10 @@ export function AuctionParticipation({ auction, notify, bidSaved, openViewings }
         {form === "bid" ? <>
           <h2>Place bid</h2>
           <p>{auction.current_bid === null
-            ? `First bids start at ${money(auction.starting_price)}.`
+            ? `First bids start at ${money(String(Math.max(Number(auction.starting_price), minimumPayableEur)))}.`
             : `The highest bid is ${money(auction.current_bid)}. The minimum increment is ${money(auction.minimum_bid_increment)}.`}</p>
           <Field label="Bid amount (EUR)">
-            <input required inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} />
+            <input required type="number" min={minimumPayableEur} step="0.01" value={amount} onChange={event => setAmount(event.target.value)} />
           </Field>
         </> : <>
           <h2>Request a vehicle viewing</h2>

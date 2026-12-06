@@ -62,7 +62,7 @@ class ProfileTests(TestCase):
         self.assertEqual(data["profile"]["phone"], "+370 (600) 12345")
         self.assertTrue(data["profile"]["updated_at"])
         self.assertEqual(self.client.get(PROFILE).json(), data)
-        self.assertEqual(self.client.get(ACCOUNTS + "session/").json(), {"user": data["user"]})
+        self.assertEqual(self.client.get(ACCOUNTS + "session/").json()["user"], data["user"])
         updated = User.objects.get(pk=self.user.pk)
         self.assertEqual(updated.username, updated.email)
         self.assertEqual(updated.password, self.user.password)

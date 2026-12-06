@@ -1,4 +1,4 @@
-const sessionChange = "car-auction:support-session-change";
+export const sessionChange = "car-auction:support-session-change";
 
 export function notifySupportSessionChanged() {
   window.dispatchEvent(new Event(sessionChange));

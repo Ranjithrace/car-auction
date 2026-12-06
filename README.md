@@ -1,92 +1,144 @@
 # Car Auction
 
-University team project using React, TypeScript, Django and SQLite. A regular user can buy and sell vehicles; administrators have separate privileges.
+Car Auction is the KTU Lab 4 team project for buying and selling vehicles through timed auctions. One regular account can buy and sell. Administrators review vehicle submissions and auction cancellation requests.
 
-## Run the project (Windows CMD)
+| Subsystem | Implemented workflows |
+| --- | --- |
+| Vehicle Management | Create, edit and delete vehicle records, manage photos, view published vehicles and review verification with VIN evidence. |
+| Auction Management | Create, edit and delete draft auctions, publish verified vehicles, browse auctions and results, request cancellation and review cancellations. |
+| Buyer Participation | Watch auctions, place bids, review bidding history, and request and respond to vehicle viewings. |
+| Payments and Billing | Add, view, edit and remove billing information, pay for a won auction through Stripe Checkout, and review payment history and receipts. |
+| Accounts and Support | View and edit profiles, create, view and cancel support requests, and start authenticated live or offline support chat. |
 
-Backend, from the project root:
+## Architecture
 
-```cmd
-cd backend
-py -m venv .venv
-.venv\Scripts\activate.bat
-python -m pip install -r requirements.txt
-python manage.py migrate
-python manage.py runserver 8000
+React 19, TypeScript, Vite and Tailwind CSS provide the frontend. The Vite development server proxies the same-origin `/api` calls to Django. Django uses session cookies, CSRF checks and role and ownership rules. Each app owns its HTTP endpoints, business rules and ORM records. SQLite stores the local database, and Django serves vehicle photos through authorized endpoints.
+
+Auction lifecycle, bidding and checkout share the auction write lock. The worker starts and ends auctions and resolves pending cancellation requests. Relevant API operations also advance due auctions, so a delayed worker does not make an expired auction biddable or hide a payable win. Bid ranking uses amount, placement time and then ID. Sessions from different browser tabs are checked against the session that rendered each page.
+
+External calls use Stripe Checkout and signed webhooks, NHTSA vPIC for VIN decoding, and tawk.to Secure Mode for chat. The demonstration uses Stripe test mode.
+
+## Set up on Windows
+
+Install Git, Python 3.11 or newer, and Node.js 22.12 or newer with npm. Internet access is needed for dependency installation and external-provider demonstrations. Clone the team repository and open PowerShell in its root. Use your own local configuration and disposable demo accounts.
+
+### Django and the database
+
+```powershell
+Set-Location backend
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py createsuperuser
+.\.venv\Scripts\python.exe manage.py runserver 8000
 ```
 
-Frontend, in another terminal from the project root:
+If you installed a newer compatible Python, use its version with `py`. For the administrator, enter the same email address for both Username and Email so the website login accepts it. The default database is `backend/db.sqlite3`; `migrate` initializes a fresh file or upgrades an existing one. Keep any existing local `.env`, database and media. Keep private configuration, credentials, data, and generated files out of Git.
 
-```cmd
-cd frontend
-npm ci
-npm run dev
+### Frontend
+
+From the repository root in another terminal:
+
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd run dev
 ```
 
-Open http://localhost:5173/ and register an account or sign in.
+Open [the application at localhost:5173](http://localhost:5173). Keep the hostname consistent across sign-in, Stripe returns and provider testing. Register regular accounts in the application.
 
-Use the committed Django migrations. If a team member changes a model, generate and review new migrations before committing them. Do not reuse the old demo database with an incompatible schema.
+### Auction lifecycle worker
 
-## Test Payments and Billing
+From the repository root in a third terminal:
 
-1. Install [Stripe CLI](https://docs.stripe.com/stripe-cli) and run `stripe login` using your Stripe test environment.
-2. In a separate terminal, run:
-
-   ```cmd
-   stripe listen --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed --forward-to http://localhost:8000/api/payments/webhook/
-   ```
-
-3. Create `backend/.env` (or copy `.env.example`) and configure your own credentials:
-
-   ```dotenv
-   STRIPE_SECRET_KEY=sk_test_YOUR_KEY
-   STRIPE_WEBHOOK_SECRET=whsec_YOUR_SECRET
-   ```
-
-   Get the API key from the [Stripe Dashboard](https://dashboard.stripe.com/test/apikeys) and the webhook secret from the CLI output. Restart Django after editing the file. The backend must load `.env` using `python-dotenv`, which should be included in `requirements.txt`.
-
-4. Register a user, then create sample won auctions from the backend terminal:
-
-   ```cmd
-   python manage.py seed_payments buyer@example.com
-   ```
-
-   Replace the email with your registered email. This creates sample auctions for testing; it does not implement bidding or reset paid auctions.
-
-5. Add billing information, open Profile > Won auctions and select an auction to pay for. Use Stripe test card `4242 4242 4242 4242`, expiry `12/30` and CVC `123`. Check payment history, the receipt and webhook HTTP 200 in Stripe CLI.
-
-Keep Django, Vite and Stripe CLI running during payment testing. Only Stripe test mode is supported; no real money is charged.
-
-## Team integration
-
-Payments and Billing implements adding, viewing, editing and deleting billing information, paying for won auctions, and viewing payment history and receipts. Billing deletion is soft deletion. The backend uses ordinary Django views and a payment service.
-
-Basic registration, login and logout use Django's built-in User and sessions. Minimum Vehicle and Auction models were added to support real payments. Other marketplace functionality, including bidding and support, still needs implementation. The original static auction listings are not real database auctions.
-
-Payments depends on these functions in `backend/apps/auctions/services.py`:
-
-- `get_unpaid_won_auctions(user)`
-- `get_payable_auction(user, auction_id)`
-- `mark_auction_paid(auction_id, user_id)`
-
-Coordinate changes to shared authentication, Vehicle and Auction models, these functions, API client, navigation and migrations before merging. Payments uses EUR; older prototype listings use GBP and should be aligned by the team.
-
-## Checks and Git
-
-Backend (from `backend/`):
-
-```cmd
-python manage.py check
-python manage.py test apps.accounts apps.payments
+```powershell
+Set-Location backend
+.\.venv\Scripts\python.exe manage.py advance_auctions --watch
 ```
 
-Frontend (from `frontend/`):
+Keep it running for automatic expiry and cancellation resolution even when nobody opens the site. Run without `--watch` to process due auctions once. The request-time fallback covers interactive auction and payment operations.
 
-```cmd
-npm run typecheck
-npm run build
+## Configure integrations
+
+Django reads `backend/.env` at startup. Restart it after editing the file. Configure only the integrations you plan to demonstrate.
+
+| Variable | Local value or placeholder |
+| --- | --- |
+| `PAYMENTS_FRONTEND_URL` | `http://localhost:5173`. Set this to the actual frontend origin if using a different one. |
+| `STRIPE_SECRET_KEY` | `sk_test_REPLACE_ME` from your Stripe test environment. |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_REPLACE_ME` from the Stripe listener for this demo. |
+| `VIN_PROVIDER` | `nhtsa`, the default. vPIC requires internet access. |
+| `TAWK_PROPERTY_ID` | Property ID from the tawk.to dashboard. |
+| `TAWK_WIDGET_ID` | Widget ID from the same tawk.to property. |
+| `TAWK_API_KEY` | JavaScript API key from the property's Secure Mode settings. Keep it server-side. |
+
+### Stripe test mode
+
+Install the Stripe CLI, run `stripe login`, and keep this listener running in a separate terminal. Copy its signing secret privately into `backend/.env`. [Stripe CLI](https://docs.stripe.com/stripe-cli)
+
+```powershell
+stripe listen --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed --forward-to http://localhost:8000/api/payments/webhook/
 ```
 
-Work on your own feature branch. Commit source code, migrations and `.env.example`, but never commit `.env`, secret keys, `db.sqlite3`, `.venv`, `node_modules` or generated `dist` files.
+For a won auction, add billing information, open **Profile > Won auctions**, and pay through the hosted Checkout page. Use Stripe's test card `4242 4242 4242 4242`, any future expiry date and any three-digit test CVC. Check the completed payment and receipt, then confirm Stripe CLI saw a successful webhook response. New auction prices and bids must support the EUR 0.50 minimum charge for EUR settlement. [Stripe test cards](https://docs.stripe.com/testing) | [Stripe charge limits](https://docs.stripe.com/currencies#minimum-and-maximum-charge-amounts)
 
-References: [Django](https://docs.djangoproject.com/en/stable/) | [Stripe testing](https://docs.stripe.com/testing) | [Vite](https://vite.dev/guide/)
+If Checkout temporarily fails, retry with the same billing details or cancel the pending attempt in **Payment history** before using different details. The app verifies the original attempt at Stripe before releasing the auction for another payment.
+
+### VIN verification
+
+Submit a vehicle using a lab-approved VIN and matching make and model. The administrator opens **Vehicle verification**, imports vPIC data and reviews manufacturing year separately before approval. Provider downtime, incomplete coverage and mismatched make or model can prevent verification. [Vehicle Management and VIN behavior](VEHICLE_MANAGEMENT.md)
+
+### tawk.to support chat
+
+Enable Secure Mode and Live Chat for the widget. Add an Offline form, allow opening the widget while offline, and use **Maximize** as click behavior. Allow the local testing origin. Have a dashboard agent available to exchange live messages. Switch the agent offline and use a reply address accepted by the provider to verify Inbox delivery. Use localhost or HTTPS with a browser that supports Web Locks. [Configuration and session behavior](ACCOUNTS_SUPPORT.md#configure-tawkto)
+
+## Demonstrate the complete project
+
+1. Prepare an administrator, a seller and two regular buyer accounts. Use separate browser profiles for users who must act concurrently, and two tabs in one profile when demonstrating a shared session change.
+2. As seller, add a vehicle and photos. As administrator, import VIN evidence, review the manufacturing year, and approve. Return to the review centre to show the pending count update.
+3. Publish a short scheduled auction for the verified vehicle. As buyer, use the public catalogue to open the details, add it to the watchlist, and request a future viewing before auction end. As seller, respond through **My auctions > Viewing requests**. Check the outcome as buyer.
+4. Once the auction is Active, place valid bids with the two regular buyers. Leave enough time for both bids before expiry. After expiry, show the result and bidding history, then have the winner complete payment and open the receipt.
+5. On a separate auction, demonstrate automatic cancellation without bids, or request cancellation after an accepted bid and approve it as administrator. Show the decision to the seller and cancelled status to affected bidders.
+6. View and edit a profile, then create, list and cancel a support request. Open **Support chat**, exchange a message with the agent, and switch tabs and return. With the widget Offline, send a separate message and confirm it appears in the Inbox.
+
+The local `seed_auctions` and `seed_payments` commands can create focused fixtures if preparation time is short. Use the actual bidding and expiry workflow to demonstrate winner determination.
+
+## Run verification
+
+From `backend`:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
+.\.venv\Scripts\python.exe manage.py migrate --check
+.\.venv\Scripts\python.exe manage.py test
+```
+
+From `frontend`:
+
+```powershell
+node --test
+npm.cmd run typecheck
+npm.cmd run build
+```
+
+From the repository root, run `git diff --check`. The Django test runner isolates the test database. Use a disposable settings profile for migration rehearsals against a separate SQLite file. Automated Stripe, VIN and tawk.to tests use mocked responses. Verify provider access and credentials on the laptop used for the live demonstration.
+
+## Limits and further reading
+
+- The checked-in settings target local coursework. Serving a production build publicly would require deployment settings, a production server and proper secret handling.
+- Cancellation and viewing updates appear in the relevant website histories. There is no separate email or notification service.
+- A Stripe attempt with an unknown outcome remains pending until verified. After 24 hours, an attempt with no known provider session requires reconciliation in Stripe before retry or cancellation. Historical wins below the card minimum remain visible in results without checkout eligibility.
+- Provider delays can affect VIN imports and chat availability. A dashboard agent should confirm the live and offline widget states before the demonstration.
+
+| Subsystem | Technical notes | Verification evidence |
+| --- | --- | --- |
+| Vehicle Management | [Implementation](VEHICLE_MANAGEMENT.md) | [QA report](VEHICLE_QA_REPORT.md) |
+| Auction Management | [Implementation](AUCTION_MANAGEMENT.md) | [Checklist and earlier observations](AUCTION_FINISH_CHECKLIST.md) |
+| Buyer Participation | [Implementation](BUYER_PARTICIPATION.md) | [QA report](BUYER_PARTICIPATION_QA_REPORT.md) |
+| Payments and Billing | [Stripe setup and payment workflow](#stripe-test-mode) | [Integrated verification](INTEGRATION_QA_REPORT.md) |
+| Accounts and Support | [Implementation](ACCOUNTS_SUPPORT.md) | [QA report](ACCOUNTS_SUPPORT_QA_REPORT.md) |
+
+See the [integration QA and MagicDraw handoff](INTEGRATION_QA_REPORT.md) for the defense fixes and remaining model updates.
