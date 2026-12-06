@@ -70,4 +70,4 @@ Use three disposable regular accounts (one seller and two buyers), plus an unrel
 
 Manual Administrator approval, live Stripe payment, performance testing, and responsive or accessibility testing were outside the completed acceptance checks. Checkout verification covered the displayed amount. Concurrency checks used SQLite with a small number of writers. The model uses a common vehicle lock for cross-auction rules, and support for other database engines would need verification on those engines. An Accepted viewing stays in history and blocks another request from that buyer for that vehicle under the specified rules. There is no viewing expiry, rescheduling or cancellation flow in the seven use cases.
 
-The feature remains uncommitted on the local branch. The schema and boundary/control/entity mapping for later diagram updates are in [BUYER_PARTICIPATION.md](BUYER_PARTICIPATION.md).
+At the time of this QA report, the feature had not been committed. The schema and boundary/control/entity mapping for later diagram updates are in [BUYER_PARTICIPATION.md](BUYER_PARTICIPATION.md).

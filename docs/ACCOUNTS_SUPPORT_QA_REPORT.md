@@ -81,7 +81,7 @@ Playwright Core 1.65.2 drove Chromium 158.0.8127.108 with fresh browser contexts
 - Real tawk.to visitor login returned HTTP 400 for an app-valid test email. The same signed ID and display name were accepted when email was omitted. The app now sends only the signed ID and optional display name. The updated app then initialized the real widget without login instrumentation and accepted both disposable accounts. The backend regression test checks the reduced context payload.
 - At 320 px the header extended to 338 px and clipped sign-out. Reduced mobile header spacing, tightened the profile card and request heading, and separated the email input’s accessible name from its hint. The final screenshots show the full header and long text. Chat actions align left so the widget does not cover the request option at the tested desktop width.
 
-Evidence from the isolated browser is saved locally in the Git-ignored QA directory. [320 px profile](frontend/.tmp-browser-qa/profile-mobile.png) · [320 px request details](frontend/.tmp-browser-qa/support-mobile.png) · [Live Online widget](frontend/.tmp-browser-qa/live-widget.png)
+Local evidence from the isolated browser was saved at these repository-relative paths. The Git-ignored screenshots are available only in the original QA workspace. `frontend/.tmp-browser-qa/profile-mobile.png` · `frontend/.tmp-browser-qa/support-mobile.png` · `frontend/.tmp-browser-qa/live-widget.png`
 
 ### Automated reruns after the fixes
 

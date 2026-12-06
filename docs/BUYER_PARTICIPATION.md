@@ -72,6 +72,6 @@ The React boundaries call the typed API clients through the existing session/CSR
 
 ## Setup and diagram reconciliation
 
-See the [project setup](README.md#set-up-on-windows). The bidding and viewing initial migrations create three tables without backfilling existing records or changing previous migrations. See [the integration QA handoff](INTEGRATION_QA_REPORT.md) for the cancellation guard and related model updates.
+See the [project setup](../README.md#set-up-on-windows). The bidding and viewing initial migrations create three tables without backfilling existing records or changing previous migrations. See [the integration QA handoff](INTEGRATION_QA_REPORT.md) for the cancellation guard and related model updates.
 
 Reconcile MagicDraw later with the table and FK policies, status-dependent response fields, vehicle-wide service constraints, one-hour slot convention, advisory suggestion, and the auction/payment integration. The viewing activity diagram's successful confirmation and seller notification branches share the single committed request. Navigation uses the app's in-memory routes, so direct navigation from the lists opens the right real auction while reloading starts at the homepage. Test results, demonstration steps and verification limits are in [BUYER_PARTICIPATION_QA_REPORT.md](BUYER_PARTICIPATION_QA_REPORT.md).

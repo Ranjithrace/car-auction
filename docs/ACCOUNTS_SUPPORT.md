@@ -1,6 +1,6 @@
 # Accounts and Support
 
-KTU Car Auction · Lab 4 · `feature/accounts-support`
+KTU Car Auction · Lab 4
 
 ## Use cases and API
 
@@ -40,7 +40,7 @@ The additive migrations are `accounts/0001_initial` and `support/0001_initial`. 
 
 ## Local setup
 
-Follow the [project setup](README.md#set-up-on-windows). Profile and requests run without external credentials. See [Accounts and Support QA](ACCOUNTS_SUPPORT_QA_REPORT.md) for the automated and manual evidence.
+Follow the [project setup](../README.md#set-up-on-windows). Profile and requests run without external credentials. See [Accounts and Support QA](ACCOUNTS_SUPPORT_QA_REPORT.md) for the automated and manual evidence.
 
 The signed-in workspace uses the shared account context returned by the uncached session API. An old tab receives a conflict before a request can act as a different sign-in. A session change clears account-bound forms and reloads the current account. The same cross-tab notification still closes and resets obsolete tawk.to visitors. [Integrated session verification](INTEGRATION_QA_REPORT.md)
 
@@ -48,14 +48,7 @@ The signed-in workspace uses the shared account context returned by the uncached
 
 1. Select the lab’s property in the tawk.to dashboard. Go to **Administration → Overview → JavaScript API**, enable **Secure Mode** and copy the JavaScript API Key. [tawk.to hashed login setup](https://help.tawk.to/article/how-to-set-up-logins-with-a-hash-using-javascript-api)
 2. Take the Property ID from **Administration → Overview** and the Widget ID from **Administration → Chat Widget**. Verify that both belong to the same property. The Direct Chat Link also includes both IDs. [tawk.to property and widget IDs](https://help.tawk.to/article/where-can-i-find-the-property-and-widget-id)
-3. Add the three values to the local, ignored `backend/.env` and restart Django. Keep the key server-side. The bracketed placeholders below stand for values from the dashboard.
-
-   ```dotenv
-   TAWK_PROPERTY_ID=<property-id>
-   TAWK_WIDGET_ID=<widget-id>
-   TAWK_API_KEY=<javascript-api-key>
-   ```
-
+3. Add the three values to the local, ignored backend environment file and restart Django. Keep the key server-side. [Environment settings](../README.md#configure-integrations)
 4. In **Administration → Chat Widget → Widget Content → Edit Content**, enable Live Chat and check that **Offline** has a Form under **Body Cards**. In the widget’s visibility settings, disable **Hide widget when offline** and enable **Widget offline when all Agent(s) offline** for the agent-availability walkthrough. Set **Click Behavior** to **Maximize** so the widget stays in the app tab, and keep the widget hidden on initial load. Review active schedules and widget visibility rules for the test origin. [Offline form](https://help.tawk.to/article/using-the-offline-form) · [Widget behavior](https://help.tawk.to/article/change-how-the-widget-behaves-on-your-site) · [Agent status](https://help.tawk.to/article/the-difference-between-online-away-and-invisible)
 5. Use a disposable regular account and an available agent. From Support Chat choose **Open support chat**. Check signed visitor identity in the agent dashboard, exchange a test message, then repeat with agents unavailable and verify the Offline form and Inbox delivery. Live verification requires the configured property and an agent.
 
@@ -71,6 +64,4 @@ Availability comes from SDK status events and a fresh `getStatus()` read when th
 
 ### Final functional acceptance
 
-**PASS — all six use cases.** View profile, Edit profile, Create support request, View support requests, Cancel support request, and Start support chat passed functional acceptance.
-
-On 5 December 2026, the project owner verified native tab switching with an active conversation on the updated implementation and real tawk.to. Both the visitor message and agent reply remained visible across several switches. The agent dashboard recorded minimize and maximize events, and the visitor sent a follow-up that arrived in the same active conversation. Earlier manual checks verified live two-way messaging, offline Inbox delivery, and conversation isolation between the two disposable visitors. [QA report and final evidence](ACCOUNTS_SUPPORT_QA_REPORT.md)
+All six use cases passed on 5 December 2026, including live chat, offline Inbox delivery and tab-switch continuity. [Acceptance results and evidence](ACCOUNTS_SUPPORT_QA_REPORT.md#manual-acceptance-and-chat-lifecycle-follow-up)
