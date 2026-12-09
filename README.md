@@ -10,13 +10,33 @@ Car Auction is the KTU Lab 4 team project for buying and selling vehicles throug
 | Payments and Billing | Add, view, edit and remove billing information, pay for a won auction through Stripe Checkout, and review payment history and receipts. |
 | Accounts and Support | View and edit profiles, create, view and cancel support requests, and start authenticated live or offline support chat. |
 
-## Personal portfolio copy and contribution
+## About this project
 
-This is Ranjith Rajagopalan's personal copy of the KTU team project, originally developed in [the team repository](https://github.com/zamaladomasyoussef/car-auction). The application was developed collaboratively; this copy preserves the original commit history.
+Developed collaboratively for the **Fundamentals of Information Systems (P170B114)** course at **Kaunas University of Technology (KTU)**. The project connects requirements analysis and UML modelling with a working full-stack car auction application.
 
-My main responsibility was **Auction Management**: creating, editing, deleting and publishing draft auctions; viewing auctions and results; requesting auction cancellation; and administrator review of cancellation requests. My modelling work included the related use cases, activity diagrams, robustness diagrams and sequence diagrams. This copy also includes presentation improvements for the seller vehicle list and administrator vehicle verification details.
+The team modelled use cases, activity and robustness diagrams, sequence diagrams, a conceptual entity model, a physical database schema, interface navigation and system architecture using MagicDraw / Magic Systems of Systems Architect. The implementation uses React and TypeScript for the interface, Django for backend services, and SQLite for local data storage.
 
-Team members: Andrius Račkauskas, Salvijus Loda, Ranjith Rajagopalan, Nikita Ryzhenkov and Žamal Adomas Youssef.
+### Team contributions
+
+The following table summarises the team's subsystem responsibilities, reflected in the colour-coded models in the project report. Each row describes the subsystem's scope; shared integration work can span several members' areas.
+
+| Team member | Main subsystem | Scope |
+| --- | --- | --- |
+| Andrius Račkauskas | Accounts and Support | User profiles, support requests and authenticated support chat. |
+| Salvijus Loda | Vehicle Management | Vehicle records, photographs, VIN information and administrator verification. |
+| Ranjith Rajagopalan | Auction Management | Draft auctions, publication, auction browsing and results, cancellation requests and administrator review. |
+| Nikita Ryzhenkov | Buyer Participation | Watchlists, bidding, bidding history and vehicle viewing requests and responses. |
+| Žamal Adomas Youssef | Payments and Billing | Billing information, Stripe Checkout payments, payment history and receipts. |
+
+### My contribution
+
+I was responsible for **Auction Management**, including creating, editing, deleting and publishing draft auctions; viewing auctions and results; requesting auction cancellation; and administrator review of cancellation requests. My modelling work covered the related use cases, activity diagrams, robustness diagrams and sequence diagrams.
+
+The complex cancellation workflow checks ownership, auction state and existing requests. Eligible auctions without accepted bids are cancelled automatically; those with accepted bids require administrator review. Request status and auction status are handled separately to preserve a consistent auction history.
+
+I also worked on presentation improvements for the seller vehicle list and administrator vehicle verification details.
+
+Originally developed in the [team repository](https://github.com/zamaladomasyoussef/car-auction). This repository retains the team's commit history and credits.
 
 ## Architecture
 
