@@ -10,6 +10,14 @@ Car Auction is the KTU Lab 4 team project for buying and selling vehicles throug
 | Payments and Billing | Add, view, edit and remove billing information, pay for a won auction through Stripe Checkout, and review payment history and receipts. |
 | Accounts and Support | View and edit profiles, create, view and cancel support requests, and start authenticated live or offline support chat. |
 
+## Personal portfolio copy and contribution
+
+This is Ranjith Rajagopalan's personal copy of the KTU team project, originally developed in [the team repository](https://github.com/zamaladomasyoussef/car-auction). The application was developed collaboratively; this copy preserves the original commit history.
+
+My main responsibility was **Auction Management**: creating, editing, deleting and publishing draft auctions; viewing auctions and results; requesting auction cancellation; and administrator review of cancellation requests. My modelling work included the related use cases, activity diagrams, robustness diagrams and sequence diagrams. This copy also includes presentation improvements for the seller vehicle list and administrator vehicle verification details.
+
+Team members: Andrius Račkauskas, Salvijus Loda, Ranjith Rajagopalan, Nikita Ryzhenkov and Žamal Adomas Youssef.
+
 ## Architecture
 
 React 19, TypeScript, Vite and Tailwind CSS provide the frontend. The Vite development server proxies the same-origin `/api` calls to Django. Django uses session cookies, CSRF checks and role and ownership rules. Each app owns its HTTP endpoints, business rules and ORM records. SQLite stores the local database, and Django serves vehicle photos through authorized endpoints.
@@ -20,7 +28,12 @@ External calls use Stripe Checkout and signed webhooks, NHTSA vPIC for VIN decod
 
 ## Set up on Windows
 
-Install Git, Python 3.11 or newer, and Node.js 22.13 or later in the 22.x series, or Node.js 24.x, with npm. Internet access is needed for dependency installation and external-provider demonstrations. Clone the team repository and open PowerShell in its root. Use your own local configuration and disposable demo accounts. Check that `git`, `python` and `npm.cmd` are on your PATH before starting.
+Install Git, Python 3.11 or newer, and Node.js 22.13 or later in the 22.x series, or Node.js 24.x, with npm. Internet access is needed for dependency installation and external-provider demonstrations. Clone this repository and open PowerShell in its root. Use your own local configuration and disposable demo accounts. Check that `git`, `python` and `npm.cmd` are on your PATH before starting.
+
+```powershell
+git clone https://github.com/Ranjithrace/car-auction.git
+Set-Location car-auction
+```
 
 ### Django and the database
 

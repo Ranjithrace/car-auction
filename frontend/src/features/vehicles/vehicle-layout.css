@@ -1,0 +1,81 @@
+/* Presentation only: seller list and administrator verification details. */
+.vehicle-list-layout > fieldset > .card-grid {
+  margin-top: 24px;
+  align-items: stretch;
+}
+.vehicle-list-layout > fieldset > .card-grid > .card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 24px;
+  min-width: 0;
+}
+.vehicle-list-layout .card > p:first-child {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 160px;
+  padding: 20px;
+  background: #f3f5f2;
+  border-radius: 8px;
+  color: #64716b;
+  text-align: center;
+}
+.vehicle-list-layout .card > img {
+  border-radius: 8px;
+  background: #f3f5f2;
+}
+.vehicle-list-layout .card > h2,
+.vehicle-verification-layout .card > h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.vehicle-list-layout .card > button:last-child {
+  margin-top: auto;
+}
+.vehicle-verification-layout > fieldset > .card {
+  padding: 28px;
+  margin-bottom: 24px;
+}
+.vehicle-verification-layout .card > * + * {
+  margin-top: 16px;
+}
+.vehicle-verification-layout .card > p {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.vehicle-verification-layout .card > button {
+  margin-right: 12px;
+  margin-bottom: 4px;
+}
+.vehicle-verification-layout .card > .field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 24px;
+}
+.vehicle-verification-layout textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+.vehicle-verification-layout dl {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) 2fr;
+  gap: 12px 24px;
+  padding: 20px;
+  border-radius: 8px;
+  background: #f3f5f2;
+}
+.vehicle-verification-layout dt { font-weight: 600; }
+.vehicle-verification-layout dd { margin: 0; overflow-wrap: anywhere; }
+.vehicle-verification-layout .form-actions:empty { display: none; }
+@media (max-width: 600px) {
+  .vehicle-list-layout > fieldset > .card-grid > .card,
+  .vehicle-verification-layout > fieldset > .card { padding: 20px; }
+  .vehicle-verification-layout dl { grid-template-columns: 1fr; gap: 8px; }
+  .vehicle-verification-layout dd { margin-bottom: 8px; }
+  .vehicle-verification-layout .card > button { max-width: 100%; white-space: normal; }
+}
