@@ -38,6 +38,39 @@ I also worked on presentation improvements for the seller vehicle list and admin
 
 Originally developed in the [team repository](https://github.com/zamaladomasyoussef/car-auction). This repository retains the team's commit history and credits.
 
+## Interface preview
+
+Selected screenshots from the team's Lab 4 report, captured with demo accounts and sample records. They illustrate the coursework interface at the time of the report.
+
+### Homepage
+
+The public entry point introduces the auction platform and provides access to auctions and vehicles.
+
+![Car Auction homepage with auction browsing links](docs/screenshots/homepage.webp)
+
+### My auctions — Auction Management
+
+The seller dashboard shows auction statuses and results, with controls for creating drafts and opening auction details. This is part of my main subsystem responsibility.
+
+![Seller My auctions dashboard showing active and ended auctions](docs/screenshots/my-auctions.webp)
+
+<details>
+<summary>Explore more of the team's interface</summary>
+
+### Payment details
+
+The payment view presents the auction amount, transaction status, billing information and receipt access.
+
+![Payment details with successful payment status and receipt access](docs/screenshots/payment-details.webp)
+
+### Support requests
+
+Users can review support requests and their statuses, create a request, or open support chat.
+
+![Support requests list and support chat entry point](docs/screenshots/support-requests.webp)
+
+</details>
+
 ## Architecture
 
 React 19, TypeScript, Vite and Tailwind CSS provide the frontend. The Vite development server proxies the same-origin `/api` calls to Django. Django uses session cookies, CSRF checks and role and ownership rules. Each app owns its HTTP endpoints, business rules and ORM records. SQLite stores the local database, and Django serves vehicle photos through authorized endpoints.
